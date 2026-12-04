@@ -1,0 +1,1963 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Atelier</title>
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  /* Appli locale : écran du code d'accès, état de la connexion */
+  #setup { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: none;
+    align-items: center; justify-content: center; padding: 24px; }
+  #setup.on { display: flex; }
+  #setup .card { max-width: 380px; width: 100%; }
+  #setup h2 { margin: 0 0 8px; font-size: 20px; }
+  #setup input { text-transform: uppercase; letter-spacing: 2px; text-align: center; font-size: 20px; }
+  .sync.off { color: var(--warn); }
+  :root {
+    --bg: #f3f4f6; --card: #ffffff; --text: #111827; --muted: #6b7280; --line: #e5e7eb;
+    --accent: #1d4ed8; --accent-soft: #dbeafe; --ok: #15803d; --ok-soft: #dcfce7;
+    --warn: #b45309; --warn-soft: #fef3c7; --err: #b91c1c; --out: #c2410c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --card: #1a1d24; --text: #f3f4f6; --muted: #9ca3af; --line: #2c313b;
+      --accent: #60a5fa; --accent-soft: #1e2b45; --ok: #4ade80; --ok-soft: #13301f;
+      --warn: #fbbf24; --warn-soft: #3a2c0c; --err: #f87171; --out: #fb923c;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; }
+  .top h1 { font-size: 18px; margin: 0; }
+  .sync { margin-left: auto; margin-right: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .icon-btn { border: 0; background: none; color: var(--accent); font-size: 22px; padding: 6px 10px; border-radius: 8px; }
+  nav { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-around; }
+  nav button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; font-size: 15px;
+    padding: 12px 2px; border-bottom: 3px solid transparent; }
+  nav button.on { color: var(--accent); border-bottom-color: var(--accent); }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 16px 96px; }
+  section { display: none; }
+  section.on { display: block; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  label.f { display: block; font-size: 14px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+  label.f:first-child { margin-top: 0; }
+  input[type=text], input[type=number], input[type=search] {
+    width: 100%; font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  .qty { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; }
+  .qty input { text-align: center; font-size: 22px; font-weight: 700; }
+  .qty button { font-size: 26px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    font: inherit; font-weight: 700; font-size: 17px; padding: 14px; border-radius: 12px; border: 0;
+    background: var(--accent); color: #fff; margin-top: 18px; }
+  .btn.out { background: var(--out); }
+  .btn.ghost { background: var(--accent-soft); color: var(--accent); margin-top: 10px; }
+  .btn:disabled { opacity: .55; }
+  .info { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 15px; display: none; }
+  .info.known { display: flex; gap: 12px; align-items: center; background: var(--ok-soft); }
+  .info.new { display: block; background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+  .info img, .thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: var(--line); flex: none; }
+  .newblock { display: none; }
+  .newblock.on { display: block; }
+  .photo-prev { display: none; margin-top: 10px; width: 100%; max-height: 260px; object-fit: contain;
+    border-radius: 10px; background: var(--bg); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 15px;
+    padding: 8px 12px; border-radius: 999px; }
+  .chip b { color: var(--accent); }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip.on b { color: #fff; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .list .item { display: flex; gap: 12px; align-items: center; padding: 12px; border-bottom: 1px solid var(--line); }
+  .list .item:last-child { border-bottom: 0; }
+  .item .main { flex: 1; min-width: 0; }
+  .item .ref { font-weight: 700; }
+  .item .des { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .locs { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .item .tot { font-size: 20px; font-weight: 800; color: var(--accent); }
+  .item .tot.zero { color: var(--err); }
+  .empty { text-align: center; color: var(--muted); padding: 24px 8px; }
+  .sheet-link { display: block; text-align: center; margin-top: 8px; color: var(--accent); }
+  #toast { position: fixed; left: 16px; right: 16px; bottom: 20px; max-width: 600px; margin: 0 auto; padding: 14px 16px;
+    border-radius: 12px; color: #fff; font-weight: 600; background: #15803d; box-shadow: 0 6px 20px rgba(0,0,0,.25);
+    transform: translateY(200%); visibility: hidden; transition: transform .25s, visibility .25s; z-index: 20; }
+  #toast.show { transform: none; visibility: visible; }
+  #toast.err { background: #b91c1c; }
+  #overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; z-index: 10; overflow-y: auto; padding: 16px; }
+  #overlay.on { display: block; }
+  #overlay .card { max-width: 600px; margin: 24px auto; }
+  #det-photo { width: 100%; max-height: 320px; object-fit: contain; border-radius: 10px; background: var(--bg); display: block; }
+  .nophoto { padding: 40px 0; text-align: center; color: var(--muted); background: var(--bg); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  td { padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  td:last-child { text-align: right; font-weight: 700; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #loading { text-align: center; color: var(--muted); padding: 40px 0; }
+
+  /* Liste de choix des pièces */
+  .picker { display: none; margin-top: 6px; max-height: 280px; overflow-y: auto; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); box-shadow: 0 6px 16px rgba(0,0,0,.12); }
+  .picker.on { display: block; }
+  .picker button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%;
+    text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text);
+    font: inherit; padding: 12px 14px; }
+  .picker button:last-child { border-bottom: 0; }
+  .picker button:active { background: var(--accent-soft); }
+  .picker .p-ref { font-weight: 700; }
+  .picker .p-des { color: var(--muted); font-size: 14px; }
+  .picker .p-extra { color: var(--accent); font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .picker .p-none { padding: 12px 14px; color: var(--muted); font-size: 14px; }
+
+  /* Chrono */
+  .chrono { border-width: 2px; }
+  .chrono.running { border-color: var(--ok); }
+  .chrono.paused { border-color: var(--warn); }
+  .ch-head { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
+  .ch-head .ref { font-weight: 800; font-size: 18px; }
+  .ch-head .op { color: var(--muted); }
+  .badge { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .badge.reglage { background: var(--warn-soft); color: var(--warn); }
+  .badge.prod { background: var(--ok-soft); color: var(--ok); }
+  .ch-time { font-size: 48px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums;
+    letter-spacing: 1px; margin: 10px 0 2px; }
+  .chrono.paused .ch-time { color: var(--warn); }
+  .ch-sub { text-align: center; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .ch-state { text-align: center; font-weight: 700; color: var(--warn); font-size: 14px; }
+  .ch-cmp { text-align: center; font-size: 14px; margin-top: 6px; color: var(--accent); }
+  .row2 .btn { margin-top: 12px; }
+  .btn.pause { background: var(--warn); }
+  .btn.go { background: var(--ok); }
+  .btn.alt { background: var(--accent-soft); color: var(--accent); }
+  .btn.stop { background: var(--text); color: var(--card); margin-top: 10px; }
+  .stopform { border-top: 1px dashed var(--line); margin-top: 14px; padding-top: 4px; }
+  .linkbtn { display: block; width: 100%; background: none; border: 0; color: var(--err); font: inherit;
+    font-size: 14px; padding: 12px; margin-top: 4px; }
+  .h2 { font-size: 15px; font-weight: 700; margin: 0 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .recent .item { padding: 10px 0; }
+  input[type=date] { width: 100%; font: inherit; font-size: 18px; padding: 11px 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .dur { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 8px; align-items: center; }
+  .dur input { text-align: center; font-weight: 700; }
+  .dur span { color: var(--muted); font-weight: 600; }
+  .recent .item .tot { font-size: 15px; text-align: right; }
+
+  /* Alertes de stock */
+  [hidden] { display: none !important; }
+  .banner { display: block; width: 100%; border: 0; text-align: left; font: inherit; font-weight: 700; font-size: 15px;
+    padding: 10px 16px; background: #fde2e2; color: #9b1c1c; }
+  @media (prefers-color-scheme: dark) { .banner { background: #3b1414; color: #fca5a5; } }
+  .nbadge { display: inline-block; min-width: 20px; margin-left: 4px; padding: 1px 6px; border-radius: 999px;
+    background: var(--err); color: #fff; font-size: 12px; line-height: 18px; }
+  .nbadge:empty { display: none; }
+  .item .tot.alert { color: var(--err); }
+  .item .alertline { font-size: 13px; color: var(--err); font-weight: 600; margin-top: 2px; }
+  .chip.alert { border-color: var(--err); color: var(--err); }
+  .chip.alert.on { background: var(--err); color: #fff; }
+
+  /* Sortie pour assemblage */
+  .asm-line { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+  .asm-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .asm-head .des { color: var(--muted); font-size: 14px; }
+  .asm-del { border: 0; background: none; color: var(--err); font-size: 20px; padding: 4px 8px; }
+  .asm-line .qty { grid-template-columns: 48px 1fr 48px; margin-top: 8px; }
+  .asm-line .qty input { font-size: 18px; padding: 8px; }
+  .asm-alloc { font-size: 14px; margin-top: 8px; }
+  .asm-warn { font-size: 14px; margin-top: 6px; color: var(--err); font-weight: 600; }
+  .asm-status { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px; background: var(--accent-soft); }
+  .asm-add { display: grid; grid-template-columns: 1fr 80px auto; gap: 8px; align-items: start; margin-top: 8px; }
+  .asm-add .btn { margin-top: 0; width: auto; padding: 12px 16px; }
+  .sa-box { margin: 4px 0 12px; padding: 2px 10px 10px; border: 1px solid var(--line); border-radius: 12px; }
+  .ch-plan { font-size: 14px; margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--accent-soft); }
+  label.check { display: flex; gap: 10px; align-items: center; font-weight: 600; margin-top: 14px; }
+  label.check input { width: 22px; height: 22px; }
+
+  /* Tableau de bord */
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
+    text-align: left; font: inherit; color: var(--text); }
+  .kpi .k-lab { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .kpi .k-val { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .kpi .k-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .kpi.bad .k-val { color: var(--err); }
+  .kpi.warn .k-val { color: var(--warn); }
+  .chart { position: relative; margin-top: 8px; touch-action: pan-y; }
+  .chart svg { display: block; width: 100%; height: 180px; overflow: visible; }
+  .chart .grid { stroke: var(--line); stroke-width: 1; }
+  .chart .ax { fill: var(--muted); font-size: 11px; }
+  .chart .ln { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+  .chart .ar { fill: var(--accent); opacity: .12; }
+  .chart .cross { stroke: var(--muted); stroke-width: 1; }
+  .chart .dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+  .chart .tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--text); color: var(--card);
+    font-size: 13px; padding: 4px 8px; border-radius: 8px; white-space: nowrap; pointer-events: none; }
+  .flux { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; text-align: center; }
+  .flux b { display: block; font-size: 19px; font-variant-numeric: tabular-nums; }
+  .flux span { font-size: 12px; color: var(--muted); }
+  .dt { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; }
+  .dt th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  .dt td { padding: 8px 4px; border-bottom: 1px solid var(--line); font-weight: 400; text-align: left; vertical-align: top; }
+  .dt td.n, .dt th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dt tr[data-ref] { cursor: pointer; }
+  .dt .sd { color: var(--muted); font-size: 12px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; margin-top: 2px; }
+  .tag.rup { background: var(--err); color: #fff; }
+  .tag.low { background: var(--warn-soft); color: var(--warn); }
+  .share { height: 4px; border-radius: 2px; background: var(--accent); opacity: .5; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div id="setup">
+  <div class="card">
+    <h2>Atelier</h2>
+    <p class="hint">Saisissez le code d'accès (Google Apps Script → Paramètres du projet → Propriétés du script → API_KEY). Il n'est demandé qu'une fois sur cet appareil.</p>
+    <input type="text" id="setup-key" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+    <div class="hint" id="setup-msg" style="min-height:1.4em;margin:8px 0"></div>
+    <button class="btn" id="setup-ok">Valider</button>
+  </div>
+</div>
+<header>
+  <div class="top">
+    <h1>Atelier</h1>
+    <span class="sync" id="sync" hidden></span>
+    <button class="icon-btn" id="refresh" title="Actualiser" aria-label="Actualiser">⟳</button>
+  </div>
+  <nav>
+    <button data-tab="in">Réception</button>
+    <button data-tab="out">Sortie</button>
+    <button data-tab="stock">Stock<span class="nbadge" id="stock-badge"></span></button>
+    <button data-tab="chrono">Chrono</button>
+    <button data-tab="dash">Bilan</button>
+  </nav>
+  <button class="banner" id="alert-banner" hidden></button>
+</header>
+
+<main>
+  <div id="loading">Chargement du stock…</div>
+
+  <!-- RÉCEPTION -->
+  <section id="tab-in">
+    <div class="card">
+      <label class="f" for="in-ref">Référence de la pièce</label>
+      <input type="text" id="in-ref" autocomplete="off" autocapitalize="characters" placeholder="ex. VIS-M8-30">
+      <div class="info" id="in-info"></div>
+
+      <div class="newblock" id="in-new">
+        <label class="f" for="in-des">Désignation</label>
+        <input type="text" id="in-des" autocomplete="off" placeholder="ex. Vis tête hexagonale M8x30">
+        <label class="f">Photo de la pièce</label>
+        <label class="btn ghost" for="in-photo">📷 Prendre une photo</label>
+        <input type="file" id="in-photo" accept="image/*" capture="environment" hidden>
+        <img class="photo-prev" id="in-photo-prev" alt="Aperçu de la photo">
+        <label class="f" for="in-seuil">Stock d'alerte — facultatif</label>
+        <input type="number" id="in-seuil" inputmode="numeric" min="0" placeholder="ex. 5 (vide = pas d'alerte)">
+      </div>
+
+      <label class="f" for="in-qty">Quantité reçue</label>
+      <div class="qty">
+        <button type="button" data-step="-1" data-for="in-qty">−</button>
+        <input type="number" id="in-qty" inputmode="numeric" min="1" value="1">
+        <button type="button" data-step="1" data-for="in-qty">+</button>
+      </div>
+
+      <label class="f" for="in-prix">Coût matière (€ / pièce) — facultatif</label>
+      <input type="text" id="in-prix" inputmode="decimal" autocomplete="off" placeholder="ex. 12,50">
+      <div class="hint" id="in-prix-hint"></div>
+
+      <label class="f" for="in-emp">Emplacement de rangement</label>
+      <input type="text" id="in-emp" autocomplete="off" autocapitalize="characters" placeholder="ex. A-03">
+      <div class="chips" id="in-emp-chips"></div>
+
+      <label class="f" for="in-note">Note (facultatif)</label>
+      <input type="text" id="in-note" autocomplete="off" placeholder="ex. Commande fournisseur n°…">
+
+      <button class="btn" id="in-submit">Enregistrer la réception</button>
+    </div>
+  </section>
+
+  <!-- SORTIE -->
+  <section id="tab-out">
+    <div class="chips" id="out-mode" style="margin:0 0 12px">
+      <button type="button" class="chip on" data-mode="single">Une pièce</button>
+      <button type="button" class="chip" data-mode="asm">Pour un assemblage</button>
+    </div>
+
+    <!-- Sortie pour assemblage -->
+    <div class="card" id="out-asm" style="display:none">
+      <label class="f" for="asm-ref">Assemblage réalisé</label>
+      <input type="text" id="asm-ref" autocomplete="off" autocapitalize="characters" placeholder="Référence de l'assemblage">
+
+      <label class="f">Opération</label>
+      <div class="chips" id="asm-ops"></div>
+
+      <label class="f" for="asm-n">Nombre d'assemblages réalisés</label>
+      <div class="qty">
+        <button type="button" data-step="-1" data-for="asm-n">−</button>
+        <input type="number" id="asm-n" inputmode="numeric" min="1" value="1">
+        <button type="button" data-step="1" data-for="asm-n">+</button>
+      </div>
+
+      <div class="asm-status" id="asm-status" style="display:none"></div>
+      <div id="asm-lines"></div>
+
+      <div id="asm-addbox" style="display:none">
+        <label class="f">Ajouter une pièce utilisée</label>
+        <div class="asm-add">
+          <div><input type="text" id="asm-add-ref" autocomplete="off" autocapitalize="characters" placeholder="Référence"></div>
+          <input type="number" id="asm-add-qty" inputmode="numeric" min="1" placeholder="Qté">
+          <button type="button" class="btn alt" id="asm-add-btn">Ajouter</button>
+        </div>
+        <div class="hint">Quantité totale utilisée pour l'ensemble des assemblages réalisés.</div>
+      </div>
+
+      <label class="check"><input type="checkbox" id="asm-done"> Entrer l'assemblage en stock</label>
+      <div id="asm-done-box" style="display:none">
+        <label class="f" for="asm-done-qty">Quantité entrée en stock</label>
+        <input type="number" id="asm-done-qty" inputmode="numeric" min="1" value="1">
+        <label class="f" for="asm-done-emp">Emplacement de rangement</label>
+        <input type="text" id="asm-done-emp" autocomplete="off" autocapitalize="characters" placeholder="ex. A-03">
+      </div>
+
+      <label class="f" for="asm-note">Note (facultatif)</label>
+      <input type="text" id="asm-note" autocomplete="off" placeholder="ex. commande client…">
+
+      <button class="btn out" id="asm-submit">Valider la sortie</button>
+    </div>
+
+    <div class="card" id="out-single">
+      <label class="f" for="out-ref">Référence de la pièce</label>
+      <input type="text" id="out-ref" autocomplete="off" autocapitalize="characters" placeholder="Rechercher une pièce">
+      <div class="info" id="out-info"></div>
+
+      <label class="f">Prise dans l'emplacement</label>
+      <div class="chips" id="out-locs"><span class="hint">Saisissez d'abord une référence.</span></div>
+
+      <label class="f" for="out-qty">Quantité sortie</label>
+      <div class="qty">
+        <button type="button" data-step="-1" data-for="out-qty">−</button>
+        <input type="number" id="out-qty" inputmode="numeric" min="1" value="1">
+        <button type="button" data-step="1" data-for="out-qty">+</button>
+      </div>
+
+      <label class="f" for="out-note">Note (facultatif)</label>
+      <input type="text" id="out-note" autocomplete="off" placeholder="ex. Chantier, client…">
+
+      <button class="btn out" id="out-submit">Enregistrer la sortie</button>
+    </div>
+  </section>
+
+  <!-- STOCK -->
+  <section id="tab-stock">
+    <input type="search" id="search" placeholder="Rechercher : référence, désignation, emplacement">
+    <div class="chips"><button type="button" class="chip alert" id="alert-filter" hidden></button></div>
+    <div class="hint" id="count"></div>
+    <div class="card list" id="list" style="padding:0;margin-top:10px"></div>
+    <a class="sheet-link" id="sheet-link" target="_blank" rel="noopener">Ouvrir le Google Sheet ↗</a>
+  </section>
+
+  <!-- TABLEAU DE BORD -->
+  <section id="tab-dash">
+    <div class="kpis">
+      <button type="button" class="kpi" data-go="d-chart"><div class="k-lab">Valeur du stock</div>
+        <div class="k-val" id="k-val">…</div><div class="k-sub" id="k-val-sub"></div></button>
+      <button type="button" class="kpi" id="k-low-box" data-go="d-alerts"><div class="k-lab">Sous le seuil</div>
+        <div class="k-val" id="k-low">…</div><div class="k-sub">pièces à commander</div></button>
+      <button type="button" class="kpi" id="k-rup-box" data-go="d-alerts"><div class="k-lab">En rupture</div>
+        <div class="k-val" id="k-rup">…</div><div class="k-sub">stock à 0 avec seuil</div></button>
+      <button type="button" class="kpi" id="k-nc-box" data-go="d-nocost"><div class="k-lab">Sans coût connu</div>
+        <div class="k-val" id="k-nc">…</div><div class="k-sub">pièces en stock</div></button>
+    </div>
+
+    <div class="card" id="d-alerts">
+      <div class="h2">Alertes stock</div>
+      <div id="d-alert-list"></div>
+    </div>
+
+    <div class="card" id="d-chart">
+      <div class="h2">Valeur du stock par semaine</div>
+      <div class="chart" id="d-chart-box"></div>
+      <div class="hint">Valorisé au coût de revient actuel. Courbe reconstituée à partir des mouvements.</div>
+    </div>
+
+    <div class="card">
+      <div class="h2">Mouvements du mois</div>
+      <div class="flux">
+        <div><b id="d-in">…</b><span>entrées</span></div>
+        <div><b id="d-out">…</b><span>sorties</span></div>
+        <div><b id="d-cov">…</b><span>couverture</span></div>
+      </div>
+      <div class="hint" id="d-flux-hint"></div>
+    </div>
+
+    <div class="card">
+      <div class="h2">Top 10 de la valeur du stock</div>
+      <div id="d-top"></div>
+    </div>
+
+    <div class="card">
+      <div class="h2">Pièces dormantes (plus de 90 jours sans sortie)</div>
+      <div id="d-dormant"></div>
+    </div>
+
+    <div class="card" id="d-nocost">
+      <div class="h2">Pièces en stock sans coût connu</div>
+      <div id="d-nc-list"></div>
+    </div>
+    <div class="hint" id="d-stamp" style="text-align:center"></div>
+  </section>
+
+  <!-- CHRONO -->
+  <section id="tab-chrono">
+    <div id="ch-list"></div>
+
+    <div class="card">
+      <div class="h2">Nouveau chrono</div>
+      <label class="f" for="ch-piece">Pièce</label>
+      <input type="text" id="ch-piece" autocomplete="off" autocapitalize="characters" placeholder="Référence de la pièce">
+
+      <label class="f">Opération</label>
+      <div class="chips" id="ch-ops"></div>
+      <input type="text" id="ch-op-other" autocomplete="off" placeholder="… ou une nouvelle opération" style="margin-top:10px">
+
+      <!-- Assemblage (soudure / montage) : pièces à aller chercher -->
+      <div id="ch-plan" style="display:none">
+        <label class="f" for="ch-plan-n">Nombre d'ensembles prévus</label>
+        <div class="qty">
+          <button type="button" data-step="-1" data-for="ch-plan-n">−</button>
+          <input type="number" id="ch-plan-n" inputmode="numeric" min="1" value="1">
+          <button type="button" data-step="1" data-for="ch-plan-n">+</button>
+        </div>
+        <div class="asm-status" id="ch-plan-status"></div>
+        <div id="ch-plan-lines"></div>
+        <div id="ch-plan-add">
+          <label class="f">Ajouter une pièce nécessaire</label>
+          <div class="asm-add">
+            <div><input type="text" id="ch-plan-ref" autocomplete="off" autocapitalize="characters" placeholder="Référence"></div>
+            <input type="number" id="ch-plan-qty" inputmode="decimal" min="1" placeholder="Qté">
+            <button type="button" class="btn alt" id="ch-plan-btn">Ajouter</button>
+          </div>
+          <div class="hint">Quantité pour <b>un</b> ensemble.</div>
+        </div>
+      </div>
+
+      <label class="f">Commencer par</label>
+      <div class="chips" id="ch-phase">
+        <button type="button" class="chip" data-phase="reglage">Réglage / mise en route</button>
+        <button type="button" class="chip on" data-phase="prod">Production</button>
+      </div>
+
+      <div class="ch-cmp" id="ch-stat"></div>
+      <button class="btn go" id="ch-start">▶ Démarrer le chrono</button>
+    </div>
+
+    <div class="card">
+      <button type="button" class="btn alt" id="ma-toggle" style="margin-top:0">✎ Saisir un temps à la main</button>
+      <div id="ma-form" style="display:none">
+        <label class="f" for="ma-piece" style="margin-top:16px">Pièce</label>
+        <input type="text" id="ma-piece" autocomplete="off" autocapitalize="characters" placeholder="Référence de la pièce">
+
+        <label class="f">Opération</label>
+        <div class="chips" id="ma-ops"></div>
+        <input type="text" id="ma-op-other" autocomplete="off" placeholder="… ou une nouvelle opération" style="margin-top:10px">
+
+        <label class="f" for="ma-date">Date</label>
+        <input type="date" id="ma-date">
+
+        <label class="f">Temps de réglage (facultatif)</label>
+        <div class="dur">
+          <input type="number" id="ma-reg-h" inputmode="numeric" min="0" placeholder="0"><span>h</span>
+          <input type="number" id="ma-reg-m" inputmode="numeric" min="0" placeholder="0"><span>min</span>
+        </div>
+
+        <label class="f">Temps de production</label>
+        <div class="dur">
+          <input type="number" id="ma-prod-h" inputmode="numeric" min="0" placeholder="0"><span>h</span>
+          <input type="number" id="ma-prod-m" inputmode="numeric" min="0" placeholder="0"><span>min</span>
+        </div>
+
+        <label class="f" for="ma-qty">Nombre de pièces bonnes réalisées</label>
+        <div class="qty">
+          <button type="button" data-step="-1" data-for="ma-qty">−</button>
+          <input type="number" id="ma-qty" inputmode="numeric" min="0" value="1">
+          <button type="button" data-step="1" data-for="ma-qty">+</button>
+        </div>
+        <div class="ch-cmp" id="ma-tpp"></div>
+
+        <label class="f" for="ma-rebuts">Rebuts (facultatif)</label>
+        <input type="number" id="ma-rebuts" inputmode="numeric" min="0" value="0">
+
+        <label class="f" for="ma-note">Note (facultatif)</label>
+        <input type="text" id="ma-note" autocomplete="off" placeholder="ex. temps estimé, oubli du chrono…">
+
+        <button class="btn" id="ma-save">✓ Enregistrer ce temps</button>
+      </div>
+    </div>
+
+    <div class="card recent">
+      <div class="h2">Derniers lots enregistrés</div>
+      <div class="list" id="ch-recent"></div>
+    </div>
+  </section>
+</main>
+
+<datalist id="dl-refs"></datalist>
+<datalist id="dl-emps"></datalist>
+<datalist id="dl-chpieces"></datalist>
+
+<!-- Fiche pièce -->
+<div id="overlay">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:10px">
+      <div><div class="ref" id="det-ref" style="font-size:20px;font-weight:800"></div>
+        <div id="det-des" style="color:var(--muted)"></div></div>
+      <button class="icon-btn" id="det-close" aria-label="Fermer">✕</button>
+    </div>
+    <div style="margin-top:12px" id="det-photo-box"></div>
+    <label class="btn ghost" for="det-photo-input">📷 Ajouter / changer la photo</label>
+    <input type="file" id="det-photo-input" accept="image/*" capture="environment" hidden>
+    <table id="det-locs"></table>
+    <div class="hint" id="det-seuil"></div>
+    <label class="f" for="det-mat">Coût matière (€ / pièce)</label>
+    <div class="dur" style="grid-template-columns:1fr auto">
+      <input type="text" id="det-mat" inputmode="decimal" autocomplete="off" placeholder="ex. 12,50">
+      <button class="btn" id="det-mat-save" style="margin-top:0;width:auto;padding:12px 18px">OK</button>
+    </div>
+    <div class="row2">
+      <button class="btn" id="det-in">+ Réception</button>
+      <button class="btn out" id="det-out">− Sortie</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  let DATA = { pieces: [], emplacements: [], sheetUrl: '' };
+  let BY = {};                 // référence normalisée -> pièce
+  let photoData = null;        // photo de la réception en cours
+  let outEmp = null;           // emplacement choisi pour la sortie
+  let current = null;          // pièce affichée dans la fiche
+  const PHOTOS = {};           // cache des photos chargées
+  const $ = id => document.getElementById(id);
+  const norm = s => String(s || '').trim().toUpperCase();
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+  /* ================================================================ */
+  /*  APPLI LOCALE : liaison avec le Google Sheet et mémoire locale     */
+  /* ================================================================ */
+  // Adresse du relais Apps Script (déploiement séparé « appli locale », fonction doPost d'Api.gs)
+  const API_URL = 'https://script.google.com/macros/s/AKfycbwwFiINlYEmKVPtSFXnLSYd9hnP7-1cXp90dyWOKwiHBmJAzYiw9vJREyDiOVRMfK7qTQ/exec';
+  let KEY = localStorage.getItem('atelier-key') || '';
+  let ONLINE = true;
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+
+  /** Petite base locale (IndexedDB) : état de l'appli, file d'envoi, photos. */
+  const idb = (() => {
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      const r = indexedDB.open('atelier', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('kv'); r.result.createObjectStore('photos'); };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    }));
+    const tx = (store, mode, f) => open().then(db => new Promise((res, rej) => {
+      const t = db.transaction(store, mode), q = f(t.objectStore(store));
+      t.oncomplete = () => res(q && q.result);
+      t.onerror = t.onabort = () => rej(t.error);
+    }));
+    return {
+      get: (k, st = 'kv') => tx(st, 'readonly', s => s.get(k)),
+      set: (k, v, st = 'kv') => tx(st, 'readwrite', s => s.put(v, k)),
+      del: (k, st = 'kv') => tx(st, 'readwrite', s => s.delete(k))
+    };
+  })();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  /** Appel au relais. Erreur avec .net (pas de réseau : on réessaiera) ou .auth (mauvais code). */
+  async function call(fn, args, id) {
+    const fail = (msg, k) => { const e = new Error(msg); e[k] = true; return e; };
+    const ctl = new AbortController();
+    const to = setTimeout(() => ctl.abort(), /photo|receive/i.test(fn) ? 120000 : 60000);
+    let j;
+    try {
+      const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ key: KEY, id, fn, args }), signal: ctl.signal });
+      j = await res.json();
+    } catch (e) {
+      setOnline(false);
+      throw fail('Pas de connexion au serveur.', 'net');
+    } finally { clearTimeout(to); }
+    setOnline(true);
+    if (j.auth) { askKey(j.error); throw fail(j.error, 'auth'); }
+    if (!j.ok) throw new Error(j.error || 'Erreur du serveur.');
+    return j.result;
+  }
+  const run = (fn, ...args) => call(fn, args, newId());
+
+  function setOnline(v) {
+    if (ONLINE === v) return;
+    ONLINE = v;
+    renderSync();
+  }
+
+  /** Écran du code d'accès (1re ouverture, ou code refusé). */
+  function askKey(msg) {
+    $('setup').classList.add('on');
+    $('setup-msg').textContent = msg || '';
+    $('setup-key').value = '';
+  }
+  $('setup-ok').onclick = async () => {
+    const k = $('setup-key').value.trim().toUpperCase();
+    if (!k) return;
+    $('setup-msg').textContent = 'Vérification…';
+    const old = KEY; KEY = k;
+    try {
+      await run('ping');
+      localStorage.setItem('atelier-key', k);
+      $('setup').classList.remove('on');
+      if (started) { pump(); load(); loadChrono(); } else start();
+    } catch (e) {
+      KEY = old;
+      $('setup-msg').textContent = e.net ? 'Pas de réseau : réessayez quand le téléphone est connecté.' : errMsg(e);
+    }
+  };
+  $('setup-key').addEventListener('keydown', e => { if (e.key === 'Enter') $('setup-ok').click(); });
+
+  /** Sauvegarde de l'état affiché (stock, chronos) : l'appli rouvre instantanément, même hors ligne. */
+  let saveT = null;
+  function saveState() {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => idb.set('state', { DATA, CD, at: Date.now() }).catch(() => {}), 300);
+  }
+  const saveQueue = () => idb.set('queue', QUEUE.slice()).catch(() => {});
+
+  /**
+   * Données relues du serveur : si vous êtes en train d'écrire dans un champ, l'écran n'est
+   * redessiné qu'après la saisie (sinon le champ et le clavier se fermaient sous vos doigts).
+   * Une action faite entre-temps rend la relecture caduque (une autre suivra).
+   */
+  const DEFER = new Map();
+  const typing = () => {
+    const a = document.activeElement;
+    return !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'file'].includes(a.type)));
+  };
+  function applyServer(key, fn) {
+    if (!typing()) return fn();
+    DEFER.set(key, { gen: sendGen, fn });
+  }
+  function flushDefer() {
+    if (typing() || !DEFER.size) return;
+    const list = [...DEFER.values()]; DEFER.clear();
+    list.forEach(d => { if (d.gen === sendGen && !QUEUE.length) d.fn(); });
+  }
+  document.addEventListener('focusout', () => setTimeout(flushDefer, 300));
+  setInterval(flushDefer, 1500);   // filet de sécurité (clavier fermé sans « sortie » du champ)
+
+  /** Message en bas d'écran. ms = durée ; un échec d'envoi (ms fourni) n'est pas masqué par un message suivant. */
+  function toast(msg, err, ms) {
+    if (!err && Date.now() < (toast.lockUntil || 0)) return;
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = err ? 'show err' : 'show';
+    const dur = ms || (err ? 5000 : 2500);
+    if (ms) toast.lockUntil = Date.now() + dur;
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => t.className = err ? 'err' : '', dur);
+  }
+
+  /* ---------- Envoi en arrière-plan ---------- */
+  // Chaque action s'affiche tout de suite. Les envois partent ensuite au serveur, un par un et
+  // dans l'ordre. Quand tout est envoyé, l'appli reprend l'état exact du Google Sheet.
+  // Le serveur ne renvoie plus tout le stock après chaque envoi (plus rapide) : une fois la file vide,
+  // l'appli relit une seule fois ce qui a changé (stock et/ou chronos), en arrière-plan.
+  const QUEUE = [];
+  const STOCK_FNS = ['receive', 'removeStock', 'consumeForAssembly', 'setMaterialCost'];
+  let qBusy = false, qFailed = false, qStock = null, qChrono = null, qNeedStock = false, qNeedChrono = false;
+
+  let sendGen = 0;   // change à chaque action : une relecture lancée avant est ignorée
+  // La file est gardée sur l'appareil : appli fermée ou réseau coupé, rien n'est perdu.
+  // Chaque envoi a un identifiant : renvoyé après une coupure, le serveur ne l'écrit pas deux fois.
+  function send(fn, args, label) {
+    sendGen++;
+    QUEUE.push({ fn, args, label, id: newId() });
+    saveQueue();
+    saveState();
+    renderSync();
+    pump();
+  }
+
+  let retryT = null, retryDelay = 5000;
+  function scheduleRetry() {
+    clearTimeout(retryT);
+    retryT = setTimeout(pump, retryDelay);
+    retryDelay = Math.min(60000, retryDelay * 2);
+  }
+  window.addEventListener('online', () => { retryDelay = 5000; pump(); });
+
+  async function pump() {
+    if (qBusy || !KEY) return;
+    clearTimeout(retryT);
+    qBusy = true;
+    while (QUEUE.length) {
+      const j = QUEUE[0];
+      try {
+        const r = await call(j.fn, j.args, j.id);
+        if (r && r.emplacements) qStock = r;
+        else if (r && r.chronos) qChrono = r;
+        else if (STOCK_FNS.includes(j.fn)) qNeedStock = true;
+        else qNeedChrono = true;
+      } catch (e) {
+        if (e.net || e.auth) {   // hors ligne (ou code à ressaisir) : on garde l'envoi et on réessaiera
+          qBusy = false;
+          if (e.net) scheduleRetry();
+          return;
+        }
+        qFailed = true;
+        toast(`⚠ NON ENREGISTRÉ : ${j.label}. ${errMsg(e)}`, true, 10000);
+      }
+      QUEUE.shift();
+      saveQueue();
+      renderSync();
+    }
+    qBusy = false;
+    retryDelay = 5000;
+    if (qFailed) {
+      // Un envoi a échoué : on recharge tout depuis le serveur pour afficher la réalité
+      qFailed = false; qStock = qChrono = null; qNeedStock = qNeedChrono = false;
+      load(); loadChrono();
+    } else {
+      if (qStock) { const d = qStock; applyServer('data', () => setData(d)); } else if (qNeedStock) load();
+      if (qChrono) { const d = qChrono; applyServer('chrono', () => setChrono(d)); } else if (qNeedChrono) loadChrono();
+      qStock = qChrono = null; qNeedStock = qNeedChrono = false;
+    }
+  }
+
+  function renderSync() {
+    const s = $('sync');
+    s.hidden = ONLINE && !QUEUE.length;
+    s.classList.toggle('off', !ONLINE);
+    s.textContent = !ONLINE ? `Hors ligne${QUEUE.length ? ` · ${QUEUE.length} en attente` : ''}` : `⟳ Envoi… (${QUEUE.length})`;
+  }
+
+  /* ---------- Modifications locales du stock (affichage immédiat) ---------- */
+  function localPiece(ref, des) {
+    let p = BY[norm(ref)];
+    if (!p) {
+      p = { ref, des: des || '', photoId: '', matiere: null, seuil: null, locs: [], total: 0 };
+      DATA.pieces.push(p);
+      DATA.pieces.sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+      BY[norm(ref)] = p;
+    }
+    return p;
+  }
+  function localMove(ref, emp, delta) {
+    const p = localPiece(ref);
+    let l = p.locs.find(x => norm(x.emp) === norm(emp));
+    if (!l) {
+      l = { emp, qty: 0 };
+      p.locs.push(l);
+      p.locs.sort((a, b) => a.emp.localeCompare(b.emp, 'fr', { numeric: true }));
+    }
+    l.qty = round3(l.qty + delta);
+    p.total = round3(p.total + delta);
+    if (l.qty === 0) p.locs.splice(p.locs.indexOf(l), 1);
+    else if (!DATA.emplacements.some(e => norm(e) === norm(emp))) {
+      DATA.emplacements.push(emp);
+      DATA.emplacements.sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+    }
+  }
+  const parsePrix = s => parseFloat(String(s).replace(/\s*€$/, '').replace(',', '.'));
+
+  const eur = v => Number(v).toFixed(2).replace('.', ',') + ' €';
+  const PRIX_RE = /^\d+([.,]\d+)?\s*€?$/;
+
+  function errMsg(e) { return String((e && e.message) || e).replace(/^Exception:\s*/, ''); }
+
+  /* ---------- Données ---------- */
+  function setData(d) {
+    // Photo prise sur l'appareil (« local:… ») et désormais enregistrée sur Drive : on la garde affichée
+    d.pieces.forEach(p => {
+      const old = BY[norm(p.ref)];
+      if (old && old.photoId && old.photoId.startsWith('local:') && p.photoId && !p.photoId.startsWith('local:') && PHOTOS[old.photoId]) {
+        PHOTOS[p.photoId] = PHOTOS[old.photoId];
+        idb.set(p.photoId, PHOTOS[old.photoId], 'photos').catch(() => {});
+      }
+    });
+    DATA = d;
+    saveState();
+    BY = {};
+    d.pieces.forEach(p => BY[norm(p.ref)] = p);
+    $('dl-refs').innerHTML = d.pieces.map(p =>
+      `<option value="${esc(p.ref)}" label="${esc(p.des)}${p.des ? ' · ' : ''}stock ${p.total}"></option>`).join('');
+    $('dl-emps').innerHTML = d.emplacements.map(e => `<option value="${esc(e)}"></option>`).join('');
+    $('sheet-link').href = d.sheetUrl;
+    renderAlerts(); renderInInfo(); renderOutInfo(); renderList(); renderAsm(); renderChPlan();
+    if ($('tab-dash').classList.contains('on')) renderDashAlerts();
+    dashAt = 0;   // stock changé : la valeur sera recalculée à la prochaine ouverture du Bilan
+  }
+
+  let lastLoad = 0;
+  async function load() {
+    lastLoad = Date.now();
+    try {
+      const g = sendGen;
+      const d = await run('getData');
+      if (QUEUE.length || g !== sendGen) return;   // une action a eu lieu entre-temps : une relecture suivra
+      applyServer('data', () => setData(d));
+      $('loading').style.display = 'none';
+      if (!document.querySelector('section.on')) showTab('dash');
+    } catch (e) {
+      if (e.net || e.auth) return;   // hors ligne : on garde les données en mémoire sur l'appareil
+      toast('Erreur de chargement : ' + errMsg(e), true);
+    }
+  }
+
+  /* ---------- Onglets ---------- */
+  function showTab(name) {
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+    document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + name));
+    window.scrollTo(0, 0);
+    if (name === 'dash') { renderDash(); loadDash(); }
+  }
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+  /* ---------- Boutons +/- (y compris ceux créés après coup) ---------- */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-step]'); if (!b) return;
+    const i = $(b.dataset.for);
+    const min = i.min === '' ? 1 : Number(i.min);
+    i.value = Math.max(min, (parseInt(i.value, 10) || 0) + Number(b.dataset.step));
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  /* ---------- Photo ---------- */
+  function resizeImage(file, max = 1024, q = 0.75) {   // ~2× plus léger qu'en 1280 px : envoi plus rapide
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const s = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        res(c.toDataURL('image/jpeg', q));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Image illisible')); };
+      img.src = url;
+    });
+  }
+
+  $('in-photo').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      photoData = await resizeImage(f);
+      const p = $('in-photo-prev'); p.src = photoData; p.style.display = 'block';
+    } catch (err) { toast(errMsg(err), true); }
+    e.target.value = '';
+  };
+
+  /** Photo : mémoire, puis appareil (déjà vue = visible hors ligne), puis serveur. Une seule demande à la fois par photo. */
+  const PHOTO_REQ = {};
+  function photoSrc(id) {
+    if (PHOTOS[id]) return Promise.resolve(PHOTOS[id]);
+    return PHOTO_REQ[id] || (PHOTO_REQ[id] = idb.get(id, 'photos').catch(() => null).then(c => {
+      if (c) return c;
+      if (id.startsWith('local:')) throw new Error('Photo absente');
+      return run('getPhoto', id).then(s => { idb.set(id, s, 'photos').catch(() => {}); return s; });
+    }).then(s => { PHOTOS[id] = s; return s; }).finally(() => { delete PHOTO_REQ[id]; }));
+  }
+  function loadPhotoInto(el, piece) {
+    if (!piece.photoId) { el.innerHTML = ''; return; }
+    const show = src => { el.innerHTML = ''; const i = new Image(); i.src = src; i.alt = ''; i.className = 'thumb'; el.prepend(i); };
+    if (PHOTOS[piece.photoId]) return show(PHOTOS[piece.photoId]);
+    photoSrc(piece.photoId).then(src => { if (el.isConnected) show(src); }).catch(() => {});
+  }
+
+  /* ---------- Réception ---------- */
+  function renderInInfo() {
+    const ref = $('in-ref').value.trim(), info = $('in-info'), p = BY[norm(ref)];
+    const chips = $('in-emp-chips');
+    $('in-prix-hint').textContent = p && p.matiere != null
+      ? `Coût actuel : ${eur(p.matiere)}. Laissez vide pour le garder.` : '';
+    if (!ref) { info.className = 'info'; $('in-new').classList.remove('on'); chips.innerHTML = ''; return; }
+    if (p) {
+      info.className = 'info known';
+      info.innerHTML = `<span class="ph"></span><div><b>${esc(p.des || p.ref)}</b><br>
+        En stock : <b>${p.total}</b>${p.photoId ? '' : ' · <i>pas de photo</i>'}</div>`;
+      loadPhotoInto(info.querySelector('.ph'), p);
+      $('in-new').classList.remove('on');
+      chips.innerHTML = p.locs.length
+        ? '<span class="hint" style="width:100%">Déjà rangée en :</span>' + p.locs.map(l =>
+            `<button type="button" class="chip" data-emp="${esc(l.emp)}">${esc(l.emp)} <b>${l.qty}</b></button>`).join('')
+        : '';
+      chips.querySelectorAll('[data-emp]').forEach(c => c.onclick = () => { $('in-emp').value = c.dataset.emp; });
+    } else {
+      info.className = 'info new';
+      info.textContent = 'Nouvelle pièce : ajoutez une désignation et une photo.';
+      $('in-new').classList.add('on');
+      chips.innerHTML = '';
+    }
+  }
+  $('in-ref').addEventListener('input', renderInInfo);
+
+  $('in-submit').onclick = async () => {
+    const ref = $('in-ref').value.trim(), emp = $('in-emp').value.trim();
+    const qty = parseInt($('in-qty').value, 10);
+    const isNew = !BY[norm(ref)];
+    if (!ref) return toast('Indiquez la référence de la pièce.', true);
+    if (!(qty > 0)) return toast('Indiquez une quantité.', true);
+    if (!emp) return toast('Indiquez l\'emplacement de rangement.', true);
+    const prix = $('in-prix').value.trim();
+    if (prix && !PRIX_RE.test(prix)) return toast('Coût matière invalide (ex. 12,50).', true);
+    const seuil = isNew ? $('in-seuil').value.trim() : '';
+    if (seuil && !(Number(seuil) >= 0)) return toast('Stock d\'alerte invalide.', true);
+    if (isNew && !photoData && !confirm('Nouvelle pièce sans photo. Enregistrer quand même ?')) return;
+
+    // Affichage immédiat, envoi en arrière-plan
+    const des = $('in-des').value.trim();
+    const p = localPiece(ref, des);
+    if (isNew && photoData) {
+      p.photoId = 'local:' + norm(ref); PHOTOS[p.photoId] = photoData;
+      idb.set(p.photoId, photoData, 'photos').catch(() => {});
+    }
+    if (prix) p.matiere = parsePrix(prix);
+    if (seuil) p.seuil = Number(seuil);
+    localMove(p.ref, emp, qty);
+    setData(DATA);
+    send('receive', [{ ref, emp, qty, des, photo: isNew ? photoData : null, note: $('in-note').value.trim(), prix, seuil }],
+      `réception ${qty} × ${ref} en ${emp}`);
+    toast(`✓ ${qty} × ${ref} rangé(s) en ${emp}` + alertNote(ref));
+    ['in-ref', 'in-des', 'in-emp', 'in-note', 'in-prix', 'in-seuil'].forEach(id => $(id).value = '');
+    $('in-qty').value = 1; photoData = null; $('in-photo-prev').style.display = 'none';
+    renderInInfo();
+    $('in-ref').focus();
+  };
+
+  /* ---------- Sortie ---------- */
+  function renderOutInfo() {
+    const ref = $('out-ref').value.trim(), info = $('out-info'), p = BY[norm(ref)], box = $('out-locs');
+    if (!ref) { info.className = 'info'; box.innerHTML = '<span class="hint">Saisissez d\'abord une référence.</span>'; outEmp = null; return; }
+    if (!p) { info.className = 'info new'; info.textContent = 'Référence inconnue.'; box.innerHTML = ''; outEmp = null; return; }
+    info.className = 'info known';
+    info.innerHTML = `<span class="ph"></span><div><b>${esc(p.des || p.ref)}</b><br>En stock : <b>${p.total}</b></div>`;
+    loadPhotoInto(info.querySelector('.ph'), p);
+    if (!p.locs.length) { box.innerHTML = '<span class="hint">Aucun stock pour cette pièce.</span>'; outEmp = null; return; }
+    if (!p.locs.some(l => norm(l.emp) === norm(outEmp))) outEmp = p.locs.length === 1 ? p.locs[0].emp : null;
+    box.innerHTML = p.locs.map(l =>
+      `<button type="button" class="chip${norm(l.emp) === norm(outEmp) ? ' on' : ''}" data-emp="${esc(l.emp)}">${esc(l.emp)} <b>${l.qty}</b></button>`).join('');
+    box.querySelectorAll('[data-emp]').forEach(c => c.onclick = () => { outEmp = c.dataset.emp; renderOutInfo(); });
+  }
+  $('out-ref').addEventListener('input', renderOutInfo);
+
+  $('out-submit').onclick = () => {
+    const ref = $('out-ref').value.trim(), qty = parseInt($('out-qty').value, 10);
+    const p = BY[norm(ref)];
+    if (!p) return toast('Choisissez une pièce connue.', true);
+    if (!outEmp) return toast('Choisissez l\'emplacement d\'où sort la pièce.', true);
+    if (!(qty > 0)) return toast('Indiquez une quantité.', true);
+    const emp = outEmp;
+    const l = p.locs.find(x => norm(x.emp) === norm(emp));
+    if (!l || qty > l.qty) return toast(`Stock insuffisant : ${l ? l.qty : 0} disponible(s) en ${emp}.`, true);
+    localMove(p.ref, emp, -qty);
+    setData(DATA);
+    send('removeStock', [{ ref, emp, qty, note: $('out-note').value.trim() }], `sortie ${qty} × ${ref} de ${emp}`);
+    const warn = alertNote(ref);
+    toast(`✓ ${qty} × ${ref} sorti(s) de ${emp}` + warn, !!warn);
+    ['out-ref', 'out-note'].forEach(id => $(id).value = '');
+    $('out-qty').value = 1; outEmp = null; renderOutInfo();
+  };
+
+  /* ---------- Liste du stock ---------- */
+  function renderList() {
+    const q = norm($('search').value);
+    const items = DATA.pieces.filter(p => (!alertOnly || isAlert(p)) && (!q ||
+      norm(p.ref).includes(q) || norm(p.des).includes(q) || p.locs.some(l => norm(l.emp).includes(q))));
+    $('count').textContent = `${items.length} pièce(s) · ${DATA.emplacements.length} emplacement(s)`;
+    $('list').innerHTML = items.length ? items.map(p => `
+      <div class="item" data-ref="${esc(p.ref)}">
+        <div class="main">
+          <div class="ref">${esc(p.ref)}</div>
+          <div class="des">${esc(p.des || '—')}</div>
+          <div class="locs">${p.locs.map(l => esc(l.emp) + ' : ' + l.qty).join(' · ') || 'Aucun emplacement'}</div>
+          ${isAlert(p) ? `<div class="alertline">⚠ Sous le stock d'alerte (${p.seuil})</div>` : ''}
+        </div>
+        <div class="tot${isAlert(p) ? ' alert' : p.total ? '' : ' zero'}">${p.total}</div>
+      </div>`).join('') : '<div class="empty">Aucune pièce.</div>';
+    $('list').querySelectorAll('.item').forEach(el => el.onclick = () => openDetail(BY[norm(el.dataset.ref)]));
+  }
+  $('search').addEventListener('input', renderList);
+
+  /* ---------- Fiche pièce ---------- */
+  function openDetail(p) {
+    current = p;
+    $('det-ref').textContent = p.ref;
+    $('det-des').textContent = p.des || '';
+    const box = $('det-photo-box');
+    if (p.photoId) {
+      box.innerHTML = '<div class="nophoto">Chargement de la photo…</div>';
+      const show = src => { box.innerHTML = ''; const i = new Image(); i.id = 'det-photo'; i.src = src; box.appendChild(i); };
+      if (PHOTOS[p.photoId]) show(PHOTOS[p.photoId]);
+      else photoSrc(p.photoId).then(src => { if (current === p) show(src); })
+        .catch(e => { if (current === p) box.innerHTML = `<div class="nophoto">${e.net ? 'Photo non disponible hors ligne' : 'Photo introuvable'}</div>`; });
+    } else box.innerHTML = '<div class="nophoto">Pas de photo</div>';
+    $('det-locs').innerHTML = (p.locs.map(l => `<tr><td>${esc(l.emp)}</td><td>${l.qty}</td></tr>`).join('') ||
+      '<tr><td>Aucun stock</td><td>0</td></tr>') + `<tr><td><b>Total</b></td><td>${p.total}</td></tr>`;
+    $('det-mat').value = p.matiere != null ? Number(p.matiere).toFixed(2).replace('.', ',') : '';
+    $('det-seuil').innerHTML = p.seuil != null
+      ? `${isAlert(p) ? '<b style="color:var(--err)">⚠ ' : ''}Stock d'alerte : ${p.seuil}${isAlert(p) ? '</b>' : ''} · modifiable dans le Google Sheet (onglet Pièces)`
+      : 'Pas de stock d\'alerte · à définir dans le Google Sheet (onglet Pièces, colonne G)';
+    $('overlay').classList.add('on');
+  }
+  function closeDetail() { $('overlay').classList.remove('on'); current = null; }
+  $('det-close').onclick = closeDetail;
+  $('overlay').onclick = e => { if (e.target.id === 'overlay') closeDetail(); };
+  $('det-in').onclick = () => { const r = current.ref; closeDetail(); showTab('in'); $('in-ref').value = r; renderInInfo(); $('in-qty').focus(); };
+  $('det-out').onclick = () => { const r = current.ref; closeDetail(); showTab('out'); $('out-ref').value = r; outEmp = null; renderOutInfo(); };
+  $('det-mat-save').onclick = async () => {
+    if (!current) return;
+    const ref = current.ref, val = $('det-mat').value.trim();
+    if (val && !PRIX_RE.test(val)) return toast('Montant invalide (ex. 12,50).', true);
+    const p = BY[norm(ref)] || current;
+    p.matiere = val ? parsePrix(val) : null;
+    setData(DATA);
+    send('setMaterialCost', [ref, val], `coût matière de ${ref}`);
+    toast(val ? `✓ Coût matière de ${ref} : ${val.replace(/\s*€$/, '')} €` : `✓ Coût matière de ${ref} effacé`);
+    $('det-mat').blur();
+  };
+
+  $('det-photo-input').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f || !current) return;
+    const ref = current.ref;
+    try {
+      // Affichage immédiat, envoi en arrière-plan (gardé sur l'appareil si hors ligne)
+      const d = await resizeImage(f);
+      const p = localPiece(ref);
+      p.photoId = 'local:' + norm(ref) + ':' + Date.now().toString(36);
+      PHOTOS[p.photoId] = d;
+      idb.set(p.photoId, d, 'photos').catch(() => {});
+      setData(DATA);
+      send('setPiecePhoto', [ref, d], `photo de ${ref}`);
+      openDetail(BY[norm(ref)]);
+      toast('✓ Photo enregistrée');
+    } catch (err) { toast(errMsg(err), true); }
+  };
+
+  /* ================================================================ */
+  /*  CHRONO                                                           */
+  /* ================================================================ */
+  let CD = { chronos: [], ops: [], pieces: [], stats: {}, recent: [] };
+  let clockOffset = 0;     // heure serveur - heure téléphone
+  let chOp = '';           // opération choisie pour le nouveau chrono
+  let chPhase = 'prod';
+  let stopping = null;     // id du chrono dont le formulaire « Terminer » est ouvert
+  const pad = n => String(n).padStart(2, '0');
+  const hms = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 3600) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60); };
+  function human(ms) {
+    const s = ms / 1000;
+    if (s < 60) return (s < 10 ? s.toFixed(1).replace('.', ',') : Math.round(s)) + ' s';
+    if (s < 3600) return Math.floor(s / 60) + ' min ' + pad(Math.round(s % 60) % 60) + ' s';
+    return Math.floor(s / 3600) + ' h ' + pad(Math.floor(s / 60) % 60) + ' min';
+  }
+  function elapsed(c) {
+    let r = c.reglageMs, p = c.prodMs;
+    if (c.running && c.segStart) {
+      const d = Math.max(0, Date.now() + clockOffset - c.segStart);
+      if (c.phase === 'reglage') r += d; else p += d;
+    }
+    return { r, p };
+  }
+  const statOf = (piece, op) => CD.stats[norm(piece) + '|' + norm(op)];
+
+  function setChrono(d) {
+    CD = d;
+    // Téléphone et serveur sont à l'heure (synchronisés) : un petit écart mesuré n'est que le
+    // temps de transfert. On ne corrige que si l'horloge du téléphone est vraiment décalée.
+    const o = d.now - Date.now();
+    clockOffset = Math.abs(o) < 15000 ? 0 : o;
+    saveState();
+    renderChronoAll();
+  }
+
+  function renderChronoAll() {
+    if (stopping && !CD.chronos.some(c => c.id === stopping)) stopping = null;
+    $('dl-chpieces').innerHTML = CD.pieces.map(p =>
+      `<option value="${esc(p.ref)}" label="${esc(p.des)}"></option>`).join('');
+    renderOps(); renderChStat(); renderChronos(); renderRecent(); renderMaOps(); renderChPlan();
+  }
+
+  let lastChronoLoad = 0;
+  async function loadChrono() {
+    lastChronoLoad = Date.now();
+    try {
+      const g = sendGen;
+      const d = await run('getChronoData');
+      if (QUEUE.length || g !== sendGen) return;   // une action a eu lieu entre-temps : une relecture suivra
+      applyServer('chrono', () => setChrono(d));
+    } catch (e) { if (!e.net && !e.auth) toast(errMsg(e), true); }
+  }
+
+  const serverNow = () => Date.now() + clockOffset;
+  function localAcc(c, at) {
+    if (c.running && c.segStart) {
+      const d = Math.max(0, at - c.segStart);
+      if (c.phase === 'reglage') c.reglageMs += d; else c.prodMs += d;
+      c.segStart = at;
+    }
+  }
+  /** Ajoute pièce et opération aux listes du chrono si elles sont nouvelles. */
+  function addKnown(piece, op) {
+    if (!CD.pieces.some(p => norm(p.ref) === norm(piece))) {
+      CD.pieces.push({ ref: piece, des: BY[norm(piece)] ? BY[norm(piece)].des : '' });
+      CD.pieces.sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+    }
+    if (!CD.ops.some(o => norm(o) === norm(op))) CD.ops.push(op);
+  }
+  const fmtShort = d => pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  function addRecent(r) { CD.recent.unshift(r); CD.recent = CD.recent.slice(0, 8); }
+
+  /* --- Nouveau chrono --- */
+  function renderOps() {
+    $('ch-ops').innerHTML = CD.ops.map(o =>
+      `<button type="button" class="chip${norm(o) === norm(chOp) ? ' on' : ''}" data-op="${esc(o)}">${esc(o)}</button>`).join('');
+    $('ch-ops').querySelectorAll('[data-op]').forEach(b => b.onclick = () => {
+      chOp = b.dataset.op; $('ch-op-other').value = ''; renderOps(); renderChStat(); renderChPlan();
+    });
+  }
+  $('ch-op-other').addEventListener('input', e => { chOp = e.target.value.trim(); renderOps(); renderChStat(); renderChPlan(); });
+  $('ch-piece').addEventListener('input', () => { renderChStat(); renderChPlan(); });
+
+  /* --- Assemblage : pièces à aller chercher avant une soudure / un montage --- */
+  let chPlan = [];         // [{ ref, qty par ensemble }] quand il n'y a pas encore de nomenclature
+  let chPlanKey = '';
+  function planLinesHtml(comps, n, editable) {
+    return comps.map((c, i) => {
+      const p = BY[norm(c.ref)], tot = round3(c.qty * n);
+      return `<div class="asm-line">
+        <div class="asm-head"><div><b>${esc(c.ref)}</b> <span class="des">${esc(p ? p.des : '')}</span></div>
+          ${editable ? `<button type="button" class="asm-del" data-pdel="${i}" aria-label="Retirer">✕</button>` : ''}</div>
+        <div class="hint">${c.qty} par ensemble → <b>${tot}</b> à prendre</div>
+        ${allocHtml({ ref: c.ref, qty: tot })}
+      </div>`;
+    }).join('');
+  }
+  function renderChPlan() {
+    const piece = $('ch-piece').value.trim();
+    const show = !!piece && isAsmOp(chOp);
+    $('ch-plan').style.display = show ? '' : 'none';
+    if (!show) return;
+    const key = norm(piece) + '|' + opKey(chOp);
+    if (key !== chPlanKey) { chPlan = []; chPlanKey = key; }
+    const n = Math.max(1, parseInt($('ch-plan-n').value, 10) || 1);
+    const b = bomOf(piece, chOp);
+    $('ch-plan-status').innerHTML = b
+      ? `Nomenclature « ${esc(chOp)} » enregistrée : voici les pièces à prendre pour <b>${n}</b> ensemble${n > 1 ? 's' : ''}. Elles sortiront du stock en fin de chrono.`
+      : `Pas encore de nomenclature pour <b>${esc(piece)}</b> en ${esc(chOp)}. Indiquez les pièces nécessaires pour <b>un</b> ensemble : l'appli vous dit où les trouver. Elles sortiront du stock en fin de chrono.`;
+    $('ch-plan-lines').innerHTML = planLinesHtml(b ? b.comps : chPlan, n, !b);
+    $('ch-plan-add').style.display = b ? 'none' : '';
+    $('ch-plan-lines').querySelectorAll('[data-pdel]').forEach(x => x.onclick = () => { chPlan.splice(+x.dataset.pdel, 1); renderChPlan(); });
+  }
+  $('ch-plan-n').addEventListener('input', renderChPlan);
+  $('ch-plan-btn').onclick = () => {
+    const ref = $('ch-plan-ref').value.trim(), qty = parseFloat(($('ch-plan-qty').value || '').replace(',', '.'));
+    if (!ref) return toast('Indiquez la référence de la pièce.', true);
+    if (!(qty > 0)) return toast('Indiquez la quantité pour un ensemble.', true);
+    if (norm(ref) === norm($('ch-piece').value)) return toast('Un assemblage ne peut pas se contenir lui-même.', true);
+    const ex = chPlan.find(l => norm(l.ref) === norm(ref));
+    if (ex) ex.qty = round3(ex.qty + qty);
+    else chPlan.push({ ref: (BY[norm(ref)] || { ref }).ref, qty });
+    $('ch-plan-ref').value = ''; $('ch-plan-qty').value = '';
+    renderChPlan();
+  };
+  $('ch-phase').querySelectorAll('[data-phase]').forEach(b => b.onclick = () => {
+    chPhase = b.dataset.phase;
+    $('ch-phase').querySelectorAll('[data-phase]').forEach(x => x.classList.toggle('on', x === b));
+  });
+
+  function renderChStat() {
+    const st = statOf($('ch-piece').value, chOp);
+    $('ch-stat').textContent = st && st.tppMs
+      ? `Temps actuel : ${human(st.tppMs)} / pièce en production (sur ${st.qty} pièces)`
+      : ($('ch-piece').value.trim() && chOp ? 'Première mesure pour cette pièce et cette opération.' : '');
+  }
+
+  $('ch-start').onclick = () => {
+    const piece = $('ch-piece').value.trim();
+    if (!piece) return toast('Choisissez la pièce.', true);
+    if (!chOp) return toast('Choisissez l\'opération.', true);
+    // Soudure / montage : pièces prévues (nomenclature, ou saisies si elle n'existe pas encore)
+    let plan = null;
+    if (isAsmOp(chOp)) {
+      const b = bomOf(piece, chOp);
+      const comps = b ? b.comps : chPlan;
+      if (!comps.length && !confirm('Aucune pièce indiquée pour cet assemblage.\n\nDémarrer quand même ? (vous pourrez les indiquer en fin de chrono)')) return;
+      if (comps.length) plan = { n: Math.max(1, parseInt($('ch-plan-n').value, 10) || 1), comps: comps.map(c => ({ ref: c.ref, qty: c.qty })) };
+    }
+    const at = serverNow();
+    const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    CD.chronos.push({ id, piece, op: chOp, phase: chPhase, running: true, segStart: at, startedAt: at, reglageMs: 0, prodMs: 0, plan });
+    addKnown(piece, chOp);
+    send('startChrono', [{ piece, op: chOp, phase: chPhase, id, at, plan }], `démarrage du chrono ${piece} · ${chOp}`);
+    toast(`▶ Chrono lancé : ${piece} · ${chOp}`);
+    $('ch-piece').value = ''; $('ch-op-other').value = ''; chOp = '';
+    chPlan = []; chPlanKey = ''; $('ch-plan-n').value = 1; renderChPlan();
+    renderChronoAll();
+    window.scrollTo(0, 0);
+  };
+
+  /* --- Fin d'un chrono d'assemblage : pièces à sortir et entrée en stock, validées avec le lot --- */
+  let SA = null;   // { id, lines: [{ ref, per (par ensemble), qty (total), manual }], entry, emp, addRef }
+  function initSA(c) {
+    const b = bomOf(c.piece, c.op);
+    const comps = b ? b.comps : (c.plan && c.plan.comps) || [];
+    const p = BY[norm(c.piece)];
+    const loc = p && p.locs.filter(l => l.qty > 0).sort((x, y) => y.qty - x.qty)[0];
+    SA = { id: c.id, lines: comps.map(x => ({ ref: x.ref, per: x.qty, qty: x.qty, manual: false })),
+           entry: entryDefault(c.piece, c.op), emp: loc ? loc.emp : '', addRef: '' };
+  }
+  function renderSA() {
+    const c = CD.chronos.find(x => x.id === stopping);
+    const box = c && $('sa-' + c.id);
+    if (!box) return;
+    if (!SA || SA.id !== c.id) initSA(c);
+    const on = $('as-' + c.id).checked;
+    box.style.display = on ? '' : 'none';
+    if (!on) return;
+    const n = Math.max(0, parseInt($('q-' + c.id).value, 10) || 0);
+    SA.lines.forEach(l => { if (!l.manual) l.qty = round3(l.per * n); });
+    const b = bomOf(c.piece, c.op);
+    box.innerHTML = `
+      <div class="asm-status">${n ? `Pièces sorties du stock pour <b>${n}</b> ensemble${n > 1 ? 's' : ''} : corrigez si besoin.`
+        : 'Indiquez le nombre réalisé.'}${b ? '' : ` Elles seront enregistrées comme nomenclature « ${esc(c.op)} ».`}</div>
+      ${SA.lines.map((l, i) => `<div class="asm-line">
+        <div class="asm-head"><div><b>${esc(l.ref)}</b> <span class="des">${esc((BY[norm(l.ref)] || {}).des || '')}</span></div>
+          <button type="button" class="asm-del" data-sadel="${i}" aria-label="Retirer">✕</button></div>
+        <div class="qty">
+          <button type="button" data-step="-1" data-for="saq-${i}">−</button>
+          <input type="number" id="saq-${i}" data-sai="${i}" inputmode="decimal" min="0" value="${l.qty}">
+          <button type="button" data-step="1" data-for="saq-${i}">+</button>
+        </div>
+        <div data-saalloc="${i}">${allocHtml(l)}</div>
+      </div>`).join('')}
+      <label class="f">Ajouter une pièce utilisée</label>
+      <div class="asm-add">
+        <div><input type="text" id="sa-add-ref" autocomplete="off" autocapitalize="characters" placeholder="Référence" value="${esc(SA.addRef)}"></div>
+        <input type="number" id="sa-add-qty" inputmode="decimal" min="0" placeholder="Qté">
+        <button type="button" class="btn alt" id="sa-add-btn">Ajouter</button>
+      </div>
+      <label class="check"><input type="checkbox" id="sa-entry"${SA.entry ? ' checked' : ''}> Entrer ${esc(c.piece)} en stock (${n})</label>
+      <div id="sa-emp-box"${SA.entry ? '' : ' style="display:none"'}>
+        <label class="f" for="sa-emp">Emplacement de rangement</label>
+        <input type="text" id="sa-emp" autocomplete="off" autocapitalize="characters" placeholder="ex. A-03" value="${esc(SA.emp)}">
+      </div>`;
+    box.querySelectorAll('[data-sadel]').forEach(x => x.onclick = () => { SA.lines.splice(+x.dataset.sadel, 1); renderSA(); });
+    box.querySelectorAll('input[data-sai]').forEach(inp => inp.addEventListener('input', () => {
+      const l = SA.lines[+inp.dataset.sai];
+      l.qty = Math.max(0, parseFloat(inp.value.replace(',', '.')) || 0); l.manual = true;
+      box.querySelector(`[data-saalloc="${inp.dataset.sai}"]`).innerHTML = allocHtml(l);
+    }));
+    const addRef = $('sa-add-ref');
+    attachPicker(addRef, stockItems);
+    addRef.addEventListener('input', () => SA.addRef = addRef.value);
+    $('sa-add-btn').onclick = () => {
+      const ref = addRef.value.trim(), qty = parseFloat(($('sa-add-qty').value || '').replace(',', '.'));
+      if (!ref) return toast('Indiquez la référence de la pièce.', true);
+      if (!(qty > 0)) return toast('Indiquez la quantité utilisée.', true);
+      if (norm(ref) === norm(c.piece)) return toast('Un assemblage ne peut pas se contenir lui-même.', true);
+      const ex = SA.lines.find(l => norm(l.ref) === norm(ref));
+      if (ex) { ex.qty = round3(ex.qty + qty); ex.manual = true; }
+      else SA.lines.push({ ref: (BY[norm(ref)] || { ref }).ref, per: 0, qty, manual: true });
+      SA.addRef = '';
+      renderSA();
+    };
+    $('sa-entry').onchange = () => { SA.entry = $('sa-entry').checked; $('sa-emp-box').style.display = SA.entry ? '' : 'none'; };
+    const emp = $('sa-emp');
+    attachPicker(emp, empItems, EMP_NONE);
+    emp.addEventListener('input', () => SA.emp = emp.value);
+  }
+
+  /* --- Chronos en cours --- */
+  function renderChronos() {
+    // Garde ce qui est déjà saisi dans le formulaire « Terminer » (rafraîchissement en arrière-plan)
+    const keep = {};
+    if (stopping) ['q-', 'rb-', 'n-', 'as-'].forEach(k => {
+      const el = $(k + stopping); if (el) keep[k] = el.type === 'checkbox' ? el.checked : el.value;
+    });
+    $('ch-list').innerHTML = CD.chronos.map(c => {
+      const st = statOf(c.piece, c.op);
+      const isStop = stopping === c.id;
+      return `
+      <div class="card chrono ${c.running ? 'running' : 'paused'}" data-id="${c.id}">
+        <div class="ch-head">
+          <div><div class="ref">${esc(c.piece)}</div><div class="op">${esc(c.op)}</div></div>
+          <span class="badge ${c.phase}">${c.phase === 'reglage' ? 'Réglage' : 'Production'}</span>
+        </div>
+        <div class="ch-time" data-t="tot"></div>
+        ${c.running ? '' : '<div class="ch-state">⏸ En pause</div>'}
+        <div class="ch-sub">Réglage <span data-t="r"></span> · Production <span data-t="p"></span></div>
+        ${st && st.tppMs ? `<div class="ch-cmp">Référence : ${human(st.tppMs)} / pièce</div>` : ''}
+        ${c.plan && c.plan.comps && c.plan.comps.length && !isStop ? `<div class="ch-plan">À prendre pour ${c.plan.n} ensemble${c.plan.n > 1 ? 's' : ''} : ${c.plan.comps.map(p => {
+          const tot = round3(p.qty * c.plan.n);
+          return `<b>${tot} × ${esc(p.ref)}</b> (${allocate(p.ref, tot).allocs.map(a => esc(a.emp) + ' : ' + a.qty).join(', ')})`;
+        }).join(' · ')}</div>` : ''}
+        ${isStop ? `
+          <div class="stopform">
+            <label class="f" for="q-${c.id}">Nombre de pièces bonnes réalisées</label>
+            <div class="qty">
+              <button type="button" data-step="-1" data-for="q-${c.id}">−</button>
+              <input type="number" id="q-${c.id}" inputmode="numeric" min="0" value="1">
+              <button type="button" data-step="1" data-for="q-${c.id}">+</button>
+            </div>
+            <div class="ch-cmp" data-t="tpp"></div>
+            <label class="f" for="rb-${c.id}">Rebuts (facultatif)</label>
+            <input type="number" id="rb-${c.id}" inputmode="numeric" min="0" value="0">
+            <label class="f" for="n-${c.id}">Note (facultatif)</label>
+            <input type="text" id="n-${c.id}" autocomplete="off" placeholder="ex. nouvelle fraise, matière dure…">
+            <label class="check"><input type="checkbox" id="as-${c.id}"${isAsmOp(c.op) ? ' checked' : ''}>
+              Assemblage : sortir les pièces détachées</label>
+            <div class="sa-box" id="sa-${c.id}"></div>
+            <button class="btn" data-act="save">✓ Enregistrer le lot</button>
+            <button class="btn alt" data-act="back">Revenir au chrono</button>
+            <button class="linkbtn" data-act="cancel">Supprimer ce chrono sans l'enregistrer</button>
+          </div>` : `
+          <div class="row2">
+            ${c.running ? '<button class="btn pause" data-act="pause">⏸ Pause</button>'
+                        : '<button class="btn go" data-act="resume">▶ Reprendre</button>'}
+            <button class="btn alt" data-act="phase">${c.phase === 'reglage' ? '→ Production' : '→ Réglage'}</button>
+          </div>
+          <button class="btn stop" data-act="stop">■ Terminer</button>`}
+      </div>`;
+    }).join('');
+    Object.keys(keep).forEach(k => {
+      const el = $(k + stopping); if (!el) return;
+      if (el.type === 'checkbox') el.checked = keep[k]; else el.value = keep[k];
+    });
+
+    $('ch-list').querySelectorAll('.chrono').forEach(card => {
+      const id = card.dataset.id;
+      card.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+        const a = b.dataset.act;
+        const c = CD.chronos.find(x => x.id === id);
+        if (!c) return;
+        const at = serverNow();
+        if (a === 'pause') {
+          localAcc(c, at); c.running = false; c.segStart = null;
+          send('pauseChrono', [id, at], `pause du chrono ${c.piece} · ${c.op}`);
+          return renderChronos();
+        }
+        if (a === 'resume') {
+          if (!c.running) { c.running = true; c.segStart = at; }
+          send('resumeChrono', [id, at], `reprise du chrono ${c.piece} · ${c.op}`);
+          return renderChronos();
+        }
+        if (a === 'phase') {
+          localAcc(c, at); if (c.running) c.segStart = at;
+          c.phase = c.phase === 'reglage' ? 'prod' : 'reglage';
+          send('switchPhase', [id, at], `changement de phase du chrono ${c.piece} · ${c.op}`);
+          return renderChronos();
+        }
+        if (a === 'stop') { stopping = id; SA = null; renderChronos(); $('q-' + id).select(); return; }
+        if (a === 'back') { stopping = null; SA = null; return renderChronos(); }
+        if (a === 'cancel') {
+          if (!confirm('Supprimer ce chrono ? Le temps mesuré sera perdu.')) return;
+          CD.chronos = CD.chronos.filter(x => x.id !== id);
+          send('cancelChrono', [id], `suppression du chrono ${c.piece} · ${c.op}`);
+          return renderChronoAll();
+        }
+        if (a === 'save') {
+          const qty = parseInt($('q-' + id).value, 10);
+          if (!(qty >= 0)) return toast('Indiquez le nombre de pièces.', true);
+          if (qty === 0 && !confirm('0 pièce bonne : enregistrer quand même ?')) return;
+          const asm = $('as-' + id).checked && qty > 0;
+          const rebuts = parseInt($('rb-' + id).value, 10) || 0, note = $('n-' + id).value.trim();
+          // Assemblage : la sortie des pièces est vérifiée puis envoyée avec le lot (un seul bouton)
+          let asmPayload = null;
+          if (asm) {
+            const lines = SA.lines.filter(l => l.qty > 0).map(l => ({ ref: l.ref, qty: l.qty }));
+            const entry = SA.entry ? { qty, emp: SA.emp.trim() } : null;
+            if (!lines.length && !entry) return toast('Ajoutez les pièces utilisées, ou décochez « sortir les pièces détachées ».', true);
+            if (entry && !entry.emp) return toast(`Indiquez l'emplacement de rangement de ${c.piece}.`, true);
+            asmPayload = prepareAssembly(c.piece, c.op, qty, lines, entry, note);
+            if (!asmPayload) return;
+          }
+          localAcc(c, at);
+          CD.chronos = CD.chronos.filter(x => x.id !== id);
+          stopping = null; SA = null;
+          addRecent({ date: fmtShort(new Date()), piece: c.piece, op: c.op, regMs: c.reglageMs, prodMs: c.prodMs, qty });
+          send('stopChrono', [id, { qty, rebuts, note, at }], `lot ${qty} × ${c.piece} · ${c.op}`);
+          renderChronoAll();
+          const msg = asmPayload ? applyAssembly(asmPayload) : null;
+          toast(`✓ Lot enregistré : ${qty} × ${c.piece}` + (msg ? ' · ' + msg.text : ''), !!(msg && msg.warn));
+        }
+      });
+      const q = $('q-' + id);
+      if (q) q.addEventListener('input', () => { tick(); renderSA(); });
+      const as = $('as-' + id);
+      if (as) as.onchange = renderSA;
+    });
+    renderSA();
+    tick();
+  }
+
+  function tick() {
+    CD.chronos.forEach(c => {
+      const card = document.querySelector(`.chrono[data-id="${c.id}"]`); if (!card) return;
+      const e = elapsed(c);
+      card.querySelector('[data-t=tot]').textContent = hms(e.r + e.p);
+      card.querySelector('[data-t=r]').textContent = hms(e.r);
+      card.querySelector('[data-t=p]').textContent = hms(e.p);
+      const tpp = card.querySelector('[data-t=tpp]'), q = $('q-' + c.id);
+      if (tpp && q) {
+        const n = parseInt(q.value, 10);
+        tpp.textContent = n > 0 ? `Soit ${human(e.p / n)} / pièce en production` : '';
+      }
+    });
+  }
+  setInterval(tick, 1000);
+
+  function renderRecent() {
+    $('ch-recent').innerHTML = CD.recent.length ? CD.recent.map(r => `
+      <div class="item">
+        <div class="main">
+          <div class="ref">${esc(r.piece)} · ${esc(r.op)}</div>
+          <div class="des">${r.date} · ${r.qty} pièce(s) · ${hms(r.regMs + r.prodMs)}</div>
+        </div>
+        <div class="tot">${r.qty ? human(r.prodMs / r.qty) + '<br><span class="hint">/ pièce</span>' : '—'}</div>
+      </div>`).join('') : '<div class="empty">Aucun lot enregistré pour l\'instant.</div>';
+  }
+
+  /* --- Saisie manuelle d'un temps --- */
+  let maOp = '';
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const minutesOf = (h, m) => (parseFloat($(h).value) || 0) * 60 + (parseFloat($(m).value) || 0);
+
+  $('ma-toggle').onclick = () => {
+    const f = $('ma-form'), open = f.style.display === 'none';
+    f.style.display = open ? 'block' : 'none';
+    $('ma-toggle').textContent = open ? '✕ Fermer la saisie manuelle' : '✎ Saisir un temps à la main';
+    if (open && !$('ma-date').value) $('ma-date').value = today();
+  };
+
+  function renderMaOps() {
+    $('ma-ops').innerHTML = CD.ops.map(o =>
+      `<button type="button" class="chip${norm(o) === norm(maOp) ? ' on' : ''}" data-op="${esc(o)}">${esc(o)}</button>`).join('');
+    $('ma-ops').querySelectorAll('[data-op]').forEach(b => b.onclick = () => {
+      maOp = b.dataset.op; $('ma-op-other').value = ''; renderMaOps();
+    });
+  }
+  $('ma-op-other').addEventListener('input', e => { maOp = e.target.value.trim(); renderMaOps(); });
+
+  function renderMaTpp() {
+    const prod = minutesOf('ma-prod-h', 'ma-prod-m'), n = parseInt($('ma-qty').value, 10);
+    $('ma-tpp').textContent = prod > 0 && n > 0 ? `Soit ${human(prod * 60000 / n)} / pièce en production` : '';
+  }
+  ['ma-prod-h', 'ma-prod-m', 'ma-qty'].forEach(id => $(id).addEventListener('input', renderMaTpp));
+
+  $('ma-save').onclick = async () => {
+    const piece = $('ma-piece').value.trim();
+    const regMin = minutesOf('ma-reg-h', 'ma-reg-m'), prodMin = minutesOf('ma-prod-h', 'ma-prod-m');
+    const qty = parseInt($('ma-qty').value, 10);
+    if (!piece) return toast('Choisissez la pièce.', true);
+    if (!maOp) return toast('Choisissez l\'opération.', true);
+    if (regMin + prodMin <= 0) return toast('Indiquez un temps.', true);
+    if (!(qty >= 0)) return toast('Indiquez le nombre de pièces.', true);
+    if (qty === 0 && !confirm('0 pièce bonne : enregistrer quand même ?')) return;
+    const date = $('ma-date').value;
+    send('addManualTime', [{
+      piece, op: maOp, date, regMin, prodMin, qty,
+      rebuts: parseInt($('ma-rebuts').value, 10) || 0, note: $('ma-note').value.trim() }],
+      `temps manuel ${qty} × ${piece} · ${maOp}`);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const d = m && date !== today() ? new Date(+m[1], +m[2] - 1, +m[3], 18, 0) : new Date();
+    addRecent({ date: fmtShort(d), piece, op: maOp, regMs: regMin * 60000, prodMs: prodMin * 60000, qty });
+    addKnown(piece, maOp);
+    toast(`✓ Temps enregistré : ${qty} × ${piece} · ${maOp}`);
+    ['ma-piece', 'ma-op-other', 'ma-reg-h', 'ma-reg-m', 'ma-prod-h', 'ma-prod-m', 'ma-note'].forEach(id => $(id).value = '');
+    $('ma-qty').value = 1; $('ma-rebuts').value = 0; maOp = '';
+    renderChronoAll(); renderMaTpp();
+  };
+
+  // En revenant sur l'appli (écran rallumé, changement d'appli), on resynchronise les chronos,
+  // au plus toutes les 30 s et jamais pendant un envoi.
+  // Appli locale : on renvoie d'abord ce qui attend, et on relit le stock s'il date de plus d'une minute.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !KEY) return;
+    if (QUEUE.length) { retryDelay = 5000; return pump(); }
+    if (Date.now() - lastChronoLoad > 30000) loadChrono();
+    if (Date.now() - lastLoad > 60000) load();
+  });
+
+  /* ---------- Liste de choix des pièces ---------- */
+  // Affiche sous le champ la liste des pièces connues, filtrée pendant la saisie.
+  function attachPicker(input, getItems, noneMsg) {
+    const box = document.createElement('div');
+    box.className = 'picker';
+    input.insertAdjacentElement('afterend', box);
+    function show() {
+      const q = norm(input.value);
+      const all = getItems();
+      if (all.some(p => norm(p.ref) === q) && q) { box.classList.remove('on'); return; }
+      const items = all.filter(p => !q || norm(p.ref).includes(q) || norm(p.des).includes(q)).slice(0, 60);
+      box.innerHTML = items.length ? items.map(p => `
+        <button type="button" data-ref="${esc(p.ref)}">
+          <span><span class="p-ref">${esc(p.ref)}</span>${p.des === undefined ? '' : `<br><span class="p-des">${esc(p.des || '—')}</span>`}</span>
+          ${p.extra != null ? `<span class="p-extra">${esc(p.extra)}</span>` : ''}
+        </button>`).join('')
+        : `<div class="p-none">${noneMsg || (all.length ? 'Aucune pièce trouvée : ce sera une nouvelle référence.' : 'Aucune pièce connue pour l\'instant.')}</div>`;
+      box.classList.add('on');
+    }
+    // mousedown + preventDefault : le champ garde le focus, la liste ne se ferme pas avant le clic
+    box.addEventListener('mousedown', e => e.preventDefault());
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-ref]'); if (!b) return;
+      input.value = b.dataset.ref;
+      box.classList.remove('on');
+      input.dispatchEvent(new Event('input'));
+      input.blur();
+    });
+    input.addEventListener('focus', show);
+    input.addEventListener('input', () => { if (document.activeElement === input) show(); });
+    input.addEventListener('blur', () => setTimeout(() => box.classList.remove('on'), 150));
+  }
+  const stockItems = () => DATA.pieces.map(p => ({ ref: p.ref, des: p.des, extra: 'stock ' + p.total }));
+  attachPicker($('in-ref'), stockItems);
+  attachPicker($('out-ref'), () => DATA.pieces.filter(p => p.total > 0)
+    .map(p => ({ ref: p.ref, des: p.des, extra: 'stock ' + p.total })));
+  attachPicker($('ch-piece'), () => CD.pieces.map(p => ({ ref: p.ref, des: p.des })));
+  attachPicker($('ma-piece'), () => CD.pieces.map(p => ({ ref: p.ref, des: p.des })));
+  const empItems = () => DATA.emplacements.map(e => ({ ref: e }));
+  const EMP_NONE = 'Aucun emplacement trouvé : ce sera un nouvel emplacement.';
+  attachPicker($('in-emp'), empItems, EMP_NONE);
+  attachPicker($('asm-done-emp'), empItems, EMP_NONE);
+  // Assemblages : toutes les pièces connues (stock, chrono, nomenclatures)
+  function allPieces() {
+    const m = {};
+    DATA.pieces.forEach(p => m[norm(p.ref)] = { ref: p.ref, des: p.des });
+    CD.pieces.forEach(p => { if (!m[norm(p.ref)]) m[norm(p.ref)] = { ref: p.ref, des: p.des }; });
+    Object.values(DATA.boms || {}).forEach(b => {
+      if (!m[norm(b.ref)]) m[norm(b.ref)] = { ref: b.ref, des: '' };
+      m[norm(b.ref)].extra = 'nomenclature';
+    });
+    return Object.values(m).sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+  }
+  attachPicker($('asm-ref'), allPieces);
+  attachPicker($('asm-add-ref'), () => DATA.pieces.map(p => ({ ref: p.ref, des: p.des, extra: 'stock ' + p.total })));
+  attachPicker($('ch-plan-ref'), () => DATA.pieces.map(p => ({ ref: p.ref, des: p.des, extra: 'stock ' + p.total })));
+
+  /* ================================================================ */
+  /*  ALERTES DE STOCK                                                 */
+  /* ================================================================ */
+  let alertOnly = false;
+  const isAlert = p => p.seuil != null && p.total <= p.seuil;
+  /** Texte d'avertissement si la pièce est sous son stock d'alerte (après mise à jour). */
+  function alertNote(ref) {
+    const p = BY[norm(ref)];
+    return p && isAlert(p) ? ` — ⚠ il en reste ${p.total} (alerte à ${p.seuil})` : '';
+  }
+  function renderAlerts() {
+    const n = DATA.pieces.filter(isAlert).length;
+    $('stock-badge').textContent = n || '';
+    const b = $('alert-banner');
+    b.hidden = !n;
+    b.textContent = `⚠ ${n} pièce${n > 1 ? 's' : ''} sous le stock d'alerte — voir`;
+    const f = $('alert-filter');
+    f.hidden = !n && !alertOnly;
+    f.textContent = `⚠ Sous le stock d'alerte (${n})`;
+    f.classList.toggle('on', alertOnly);
+  }
+  $('alert-banner').onclick = () => { alertOnly = true; $('search').value = ''; renderAlerts(); renderList(); showTab('stock'); };
+  $('alert-filter').onclick = () => { alertOnly = !alertOnly; renderAlerts(); renderList(); };
+
+  /* ================================================================ */
+  /*  SORTIE POUR ASSEMBLAGE                                           */
+  /* ================================================================ */
+  let asmLines = [];       // [{ ref, qty }] : quantités totales pour les N assemblages
+  let asmKey = '';         // assemblage | opération | nombre pour lesquels les lignes ont été calculées
+  let asmRO = '';          // assemblage | opération (pour la case « entrer en stock »)
+  let asmOp = '', asmOpAuto = true;   // opération choisie (auto = déduite de l'assemblage)
+  const round3 = v => Math.round(v * 1000) / 1000;
+  const opKey = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const isAsmOp = op => ['SOUDURE', 'MONTAGE'].includes(opKey(op));
+
+  /** Nomenclature d'un assemblage pour une opération (à défaut : ancienne nomenclature sans opération). */
+  function bomOf(ref, op) {
+    const b = (DATA.boms || {})[norm(ref)];
+    if (!b) return null;
+    const k = opKey(op);
+    return b.ops.find(o => o.key === k) || b.ops.find(o => o.key === '') || null;
+  }
+  /** Entrée en stock cochée d'office : seulement pour la 1re opération d'assemblage de la pièce. */
+  function entryDefault(ref, op) {
+    const b = (DATA.boms || {})[norm(ref)];
+    if (!b || !b.ops.length) return true;
+    const first = b.ops[0].key, k = opKey(op);
+    return first === k || (first === '' && !b.ops.some(o => o.key === k));
+  }
+  function defaultAsmOp(ref) {
+    const b = (DATA.boms || {})[norm(ref)];
+    if (b && b.ops.length && b.ops[0].op) return b.ops[0].op;
+    return CD.ops.find(o => opKey(o) === 'SOUDURE') || 'Soudure';
+  }
+  function renderAsmOps(ref) {
+    const list = [];
+    const add = op => { if (op && !list.some(o => opKey(o) === opKey(op))) list.push(op); };
+    ['SOUDURE', 'MONTAGE'].forEach(k => add(CD.ops.find(o => opKey(o) === k) || (k === 'SOUDURE' ? 'Soudure' : 'Montage')));
+    const b = (DATA.boms || {})[norm(ref)];
+    if (b) b.ops.forEach(o => add(o.op));
+    add(asmOp);
+    $('asm-ops').innerHTML = list.map(o =>
+      `<button type="button" class="chip${opKey(o) === opKey(asmOp) ? ' on' : ''}" data-op="${esc(o)}">${esc(o)}</button>`).join('');
+    $('asm-ops').querySelectorAll('[data-op]').forEach(x => x.onclick = () => { asmOp = x.dataset.op; asmOpAuto = false; renderAsm(); });
+  }
+
+  function setOutMode(m) {
+    $('out-single').style.display = m === 'asm' ? 'none' : '';
+    $('out-asm').style.display = m === 'asm' ? '' : 'none';
+    $('out-mode').querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  }
+  $('out-mode').querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setOutMode(b.dataset.mode));
+
+  /** Répartit une quantité sur les emplacements : le moins rempli d'abord, puis le suivant. */
+  function allocate(ref, qty) {
+    const p = BY[norm(ref)];
+    const locs = p ? p.locs.filter(l => l.qty > 0).sort((a, b) => a.qty - b.qty) : [];
+    const allocs = [];
+    let reste = qty;
+    for (const l of locs) {
+      if (reste <= 0) break;
+      const t = Math.min(l.qty, reste);
+      allocs.push({ emp: l.emp, qty: round3(t), dispo: l.qty });
+      reste = round3(reste - t);
+    }
+    if (reste > 0) {
+      // Stock insuffisant : le reste est pris sur le dernier emplacement (il devient négatif)
+      if (allocs.length) { const a = allocs[allocs.length - 1]; a.qty = round3(a.qty + reste); }
+      else allocs.push({ emp: 'À RÉGULARISER', qty: reste, dispo: 0 });
+    }
+    return { allocs, manque: reste };
+  }
+
+  function allocHtml(l) {
+    const r = allocate(l.ref, l.qty);
+    const txt = r.allocs.map(a => `<b>${a.qty}</b> en ${esc(a.emp)}${a.dispo && a.qty === a.dispo ? ' (tout)' : ''}`).join(', ');
+    return `<div class="asm-alloc">Prendre : ${txt || '—'}</div>` + (r.manque > 0
+      ? `<div class="asm-warn">⚠ Stock insuffisant : il manque ${r.manque}. Le stock deviendra négatif (${esc(r.allocs[r.allocs.length - 1].emp)}).</div>` : '');
+  }
+
+  function renderAsm() {
+    const ref = $('asm-ref').value.trim();
+    const n = Math.max(1, parseInt($('asm-n').value, 10) || 1);
+    if (asmOpAuto) asmOp = defaultAsmOp(ref);
+    renderAsmOps(ref);
+    const b = bomOf(ref, asmOp);
+    const ro = norm(ref) + '|' + opKey(asmOp);
+    const key = ro + '|' + n;
+    // Nouvel assemblage, autre opération ou nouveau nombre : on recalcule la proposition
+    if (key !== asmKey) {
+      if (b) asmLines = b.comps.map(c => ({ ref: c.ref, qty: round3(c.qty * n) }));
+      else if (ro !== asmKey.split('|').slice(0, 2).join('|')) asmLines = [];
+      asmKey = key;
+    }
+    // Entrée en stock cochée d'office pour la 1re opération d'assemblage seulement
+    if (ro !== asmRO) {
+      asmRO = ro;
+      $('asm-done').checked = !!ref && entryDefault(ref, asmOp);
+      $('asm-done-box').style.display = $('asm-done').checked ? '' : 'none';
+    }
+    const st = $('asm-status');
+    st.style.display = ref ? '' : 'none';
+    st.innerHTML = !ref ? '' : b
+      ? `Nomenclature « ${esc(asmOp)} » enregistrée (${b.comps.length} pièce${b.comps.length > 1 ? 's' : ''}). Voici les pièces à sortir pour <b>${n}</b> assemblage${n > 1 ? 's' : ''} : vérifiez, corrigez si besoin, puis validez.`
+      : asmLines.length
+      ? `Pièces prévues pour <b>${n}</b> assemblage${n > 1 ? 's' : ''} : vérifiez les quantités réellement utilisées, puis validez. Elles seront enregistrées comme nomenclature « ${esc(asmOp)} ».`
+      : `Pas encore de nomenclature pour <b>${esc(ref)}</b> en ${esc(asmOp)}. Ajoutez les pièces utilisées pour <b>${n}</b> assemblage${n > 1 ? 's' : ''} : elles seront enregistrées comme nomenclature.`;
+    $('asm-addbox').style.display = ref ? '' : 'none';
+    $('asm-lines').innerHTML = asmLines.map((l, i) => {
+      const p = BY[norm(l.ref)];
+      return `<div class="asm-line" data-i="${i}">
+        <div class="asm-head"><div><b>${esc(l.ref)}</b> <span class="des">${esc(p ? p.des : '')}</span></div>
+          <button type="button" class="asm-del" data-del="${i}" aria-label="Retirer">✕</button></div>
+        <div class="qty">
+          <button type="button" data-step="-1" data-for="aq-${i}">−</button>
+          <input type="number" id="aq-${i}" data-i="${i}" inputmode="decimal" min="0" value="${l.qty}">
+          <button type="button" data-step="1" data-for="aq-${i}">+</button>
+        </div>
+        <div data-alloc="${i}">${allocHtml(l)}</div>
+      </div>`;
+    }).join('');
+    $('asm-lines').querySelectorAll('[data-del]').forEach(x => x.onclick = () => { asmLines.splice(+x.dataset.del, 1); renderAsm(); });
+    $('asm-lines').querySelectorAll('input[data-i]').forEach(inp => inp.addEventListener('input', () => {
+      const i = +inp.dataset.i;
+      asmLines[i].qty = Math.max(0, parseFloat(inp.value.replace(',', '.')) || 0);
+      $('asm-lines').querySelector(`[data-alloc="${i}"]`).innerHTML = allocHtml(asmLines[i]);
+    }));
+  }
+  ['asm-ref', 'asm-n'].forEach(id => $(id).addEventListener('input', () => {
+    if (id === 'asm-n') $('asm-done-qty').value = $('asm-n').value;
+    if (id === 'asm-ref') asmOpAuto = true;   // autre assemblage : opération par défaut
+    renderAsm();
+  }));
+  $('asm-done').onchange = () => { $('asm-done-box').style.display = $('asm-done').checked ? '' : 'none'; };
+
+  $('asm-add-btn').onclick = () => {
+    const ref = $('asm-add-ref').value.trim(), qty = parseFloat(($('asm-add-qty').value || '').replace(',', '.'));
+    if (!ref) return toast('Indiquez la référence de la pièce.', true);
+    if (!(qty > 0)) return toast('Indiquez la quantité utilisée.', true);
+    if (norm(ref) === norm($('asm-ref').value)) return toast('Un assemblage ne peut pas se contenir lui-même.', true);
+    const ex = asmLines.find(l => norm(l.ref) === norm(ref));
+    if (ex) ex.qty = round3(ex.qty + qty);
+    else asmLines.push({ ref: (BY[norm(ref)] || { ref }).ref, qty });
+    $('asm-add-ref').value = ''; $('asm-add-qty').value = '';
+    renderAsm();
+  };
+
+  $('asm-submit').onclick = async () => {
+    const assembly = $('asm-ref').value.trim();
+    const n = parseInt($('asm-n').value, 10);
+    const lines = asmLines.filter(l => l.qty > 0);
+    const done = $('asm-done').checked;
+    if (!assembly) return toast('Indiquez l\'assemblage.', true);
+    if (!(n > 0)) return toast('Indiquez le nombre d\'assemblages.', true);
+    if (!lines.length && !done) return toast('Ajoutez au moins une pièce à sortir.', true);
+    let entry = null;
+    if (done) {
+      entry = { qty: parseInt($('asm-done-qty').value, 10), emp: $('asm-done-emp').value.trim() };
+      if (!(entry.qty > 0)) return toast('Indiquez la quantité entrée en stock.', true);
+      if (!entry.emp) return toast('Indiquez l\'emplacement de l\'assemblage terminé.', true);
+    }
+    const payload = prepareAssembly(assembly, asmOp, n, lines, entry, $('asm-note').value.trim());
+    if (!payload) return;
+    // Le formulaire est vidé avant l'affichage, sinon renderAsm recalculerait l'ancienne proposition
+    ['asm-ref', 'asm-note', 'asm-done-emp'].forEach(id => $(id).value = '');
+    $('asm-n').value = 1; $('asm-done-qty').value = 1; $('asm-done').checked = false;
+    $('asm-done-box').style.display = 'none'; asmLines = []; asmKey = ''; asmRO = '';
+    asmOp = ''; asmOpAuto = true;
+    const msg = applyAssembly(payload);
+    toast('✓ ' + msg.text[0].toUpperCase() + msg.text.slice(1), msg.warn);
+  };
+
+  /** Questions avant une sortie pour assemblage ; renvoie la demande à envoyer, ou null si annulé. */
+  function prepareAssembly(assembly, op, n, lines, entry, note) {
+    // Nomenclature de cette opération modifiée ? On demande s'il faut la mettre à jour
+    const b = bomOf(assembly, op);
+    const own = !!b && b.key === opKey(op);
+    let saveBom = !own;
+    if (own && lines.length) {
+      const prop = {}; b.comps.forEach(c => prop[norm(c.ref)] = round3(c.qty * n));
+      const changed = lines.length !== b.comps.length || lines.some(l => prop[norm(l.ref)] !== round3(l.qty));
+      if (changed) saveBom = confirm('Vous avez modifié les pièces ou les quantités par rapport à la nomenclature.\n\nMettre à jour la nomenclature pour les prochaines fois ?');
+    }
+    const manques = lines.filter(l => allocate(l.ref, l.qty).manque > 0).map(l => l.ref);
+    if (manques.length && !confirm(`⚠ Stock insuffisant pour : ${manques.join(', ')}.\nLe stock deviendra négatif (à régulariser).\n\nValider quand même ?`)) return null;
+    return {
+      assembly, op, n, saveBom, note, entry,
+      lines: lines.map(l => ({ ref: l.ref, qty: l.qty, allocs: allocate(l.ref, l.qty).allocs.map(a => ({ emp: a.emp, qty: a.qty })) }))
+    };
+  }
+
+  /** Affichage immédiat de la sortie pour assemblage, puis envoi en arrière-plan. Renvoie le message à afficher. */
+  function applyAssembly(payload) {
+    const { assembly, op, n, entry, lines } = payload;
+    lines.forEach(l => l.allocs.forEach(a => localMove(l.ref, a.emp, -a.qty)));
+    if (payload.saveBom && lines.length) {
+      const boms = DATA.boms = DATA.boms || {};
+      const bb = boms[norm(assembly)] || (boms[norm(assembly)] = { ref: assembly, ops: [] });
+      const comps = lines.map(l => ({ ref: l.ref, qty: round3(l.qty / n) }));
+      const o = bb.ops.find(x => x.key === opKey(op));
+      if (o) o.comps = comps; else bb.ops.push({ op, key: opKey(op), comps });
+    }
+    if (entry) localMove(assembly, entry.emp, entry.qty);
+    setData(DATA);
+    send('consumeForAssembly', [payload], `sortie pour assemblage ${n} × ${assembly} (${op})`);
+    const alerts = lines.filter(l => BY[norm(l.ref)] && isAlert(BY[norm(l.ref)])).map(l => l.ref);
+    return {
+      text: `sortie des pièces pour ${n} × ${assembly}` + (entry ? ` · ${entry.qty} entré(s) en ${entry.emp}` : '')
+        + (alerts.length ? ` — ⚠ sous le stock d'alerte : ${alerts.join(', ')}` : ''),
+      warn: alerts.length > 0
+    };
+  }
+
+  /* ================================================================ */
+  /*  TABLEAU DE BORD (onglet Bilan)                                   */
+  /*  Chargé à l'ouverture de l'onglet (pas au démarrage de l'appli). */
+  /*  Les alertes viennent du stock affiché, toujours à jour.         */
+  /* ================================================================ */
+  let DASH = null, dashAt = 0, dashBusy = false;
+  const eur0 = v => Math.round(v).toLocaleString('fr-FR') + ' €';
+  const ddmm = t => new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+  const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+
+  async function loadDash(force) {
+    if (dashBusy || (!force && DASH && Date.now() - dashAt < 60000)) return;
+    dashBusy = true;
+    if (!DASH) $('d-stamp').textContent = 'Calcul du tableau de bord…';
+    try {
+      DASH = await run('getDashboard');
+      dashAt = Date.now();
+      idb.set('dash', DASH).catch(() => {});
+      renderDash();
+    } catch (e) {
+      // Hors ligne : on garde le dernier tableau de bord calculé
+      if (DASH) $('d-stamp').textContent = (e.net ? 'Hors ligne · ' : '') + 'dernier calcul le ' +
+        new Date(DASH.now).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      else $('d-stamp').textContent = e.net ? 'Tableau de bord indisponible hors ligne (pas encore calculé sur cet appareil).'
+        : 'Tableau de bord indisponible : ' + errMsg(e);
+    } finally { dashBusy = false; }
+  }
+
+  function renderDashAlerts() {
+    const al = DATA.pieces.filter(isAlert)
+      .sort((a, b) => (a.total > 0) - (b.total > 0) || a.total / (a.seuil || 1) - b.total / (b.seuil || 1));
+    const rup = al.filter(p => p.total <= 0).length;
+    $('k-low').textContent = al.length;
+    $('k-rup').textContent = rup;
+    $('k-low-box').classList.toggle('warn', al.length > 0);
+    $('k-rup-box').classList.toggle('bad', rup > 0);
+    const last = DASH ? DASH.lastOut : {};
+    $('d-alert-list').innerHTML = !al.length ? '<div class="empty">Aucune pièce sous son stock d\'alerte ✓</div>' :
+      `<table class="dt"><tr><th>Pièce</th><th class="n">Stock / seuil</th><th class="n">Manque</th><th class="n">Dern. sortie</th></tr>` +
+      al.map(p => `<tr data-ref="${esc(p.ref)}"><td><b>${esc(p.ref)}</b><div class="sd">${esc(p.des)}</div>
+        <span class="tag ${p.total <= 0 ? 'rup' : 'low'}">${p.total <= 0 ? '⛔ Rupture' : '⚠ Sous le seuil'}</span></td>
+        <td class="n">${p.total} / ${p.seuil}</td><td class="n">${Math.max(0, round3(p.seuil - p.total))}</td>
+        <td class="n">${last[norm(p.ref)] ? ddmm(last[norm(p.ref)]) : '—'}</td></tr>`).join('') + '</table>';
+  }
+
+  function renderDash() {
+    renderDashAlerts();
+    if (!DASH) return;
+    const D = DASH;
+    $('k-val').textContent = eur0(D.valeur);
+    const dv = D.valeur - D.valeur30;
+    $('k-val-sub').textContent = Math.abs(dv) < 0.5 ? '= sur 30 jours' : `${dv > 0 ? '▲ +' : '▼ −'}${eur0(Math.abs(dv))} sur 30 jours`;
+    $('k-nc').textContent = D.sansCout.length;
+    $('k-nc-box').classList.toggle('warn', D.sansCout.length > 0);
+    renderChart(D.serie);
+    $('d-in').textContent = '+' + eur0(D.flux.inM);
+    $('d-out').textContent = '−' + eur0(D.flux.outM);
+    $('d-cov').textContent = D.couverture == null ? '—' : D.couverture >= 99 ? '> 99 sem.' : Math.round(D.couverture) + ' sem.';
+    $('d-flux-hint').textContent = `Mois dernier : +${eur0(D.flux.inP)} / −${eur0(D.flux.outP)}. ` +
+      (D.couverture == null ? 'Couverture : pas encore de sorties pour la calculer.'
+        : `Couverture = valeur du stock ÷ sorties moyennes (${eur0(D.sortiesSemaine)} par semaine sur 8 semaines).`);
+    $('d-top').innerHTML = !D.top.length ? '<div class="empty">Aucune pièce valorisée en stock.</div>' :
+      `<table class="dt"><tr><th>Pièce</th><th class="n">Qté</th><th class="n">Valeur</th></tr>` +
+      D.top.map(p => `<tr data-ref="${esc(p.ref)}"><td><b>${esc(p.ref)}</b><div class="sd">${esc(p.des)}</div>
+        <div class="share" style="width:${(100 * p.v / D.top[0].v).toFixed(1)}%"></div></td>
+        <td class="n">${p.qty}</td><td class="n">${eur0(p.v)}<div class="sd">${D.valeur ? Math.round(100 * p.v / D.valeur) : 0} %</div></td></tr>`).join('') + '</table>';
+    const dTot = D.dormant.reduce((s, p) => s + p.v, 0);
+    $('d-dormant').innerHTML = !D.dormant.length ? '<div class="empty">Aucune pièce dormante ✓</div>' :
+      `<div class="hint">${plural(D.dormant.length, 'pièce')} · ${eur0(dTot)} immobilisés</div>` +
+      `<table class="dt"><tr><th>Pièce</th><th class="n">Qté</th><th class="n">Sans sortie</th><th class="n">Valeur</th></tr>` +
+      D.dormant.map(p => `<tr data-ref="${esc(p.ref)}"><td><b>${esc(p.ref)}</b><div class="sd">${esc(p.des)}</div></td>
+        <td class="n">${p.qty}</td><td class="n">${p.jours} j${p.jamaisSortie ? '<div class="sd">jamais sortie</div>' : ''}</td>
+        <td class="n">${eur0(p.v)}</td></tr>`).join('') + '</table>';
+    $('d-nc-list').innerHTML = !D.sansCout.length ? '<div class="empty">Toutes les pièces en stock ont un coût ✓</div>' :
+      `<div class="hint">Elles comptent pour 0 € dans la valeur du stock. Ajoutez un coût matière ou chronométrez-les.</div>` +
+      `<table class="dt"><tr><th>Pièce</th><th class="n">Qté</th></tr>` +
+      D.sansCout.map(p => `<tr data-ref="${esc(p.ref)}"><td><b>${esc(p.ref)}</b><div class="sd">${esc(p.des)}</div></td>
+        <td class="n">${p.qty}</td></tr>`).join('') + '</table>';
+    $('d-stamp').textContent = 'Calculé à ' + new Date(D.now).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) +
+      (D.debut ? ` · historique depuis le ${new Date(D.debut).toLocaleDateString('fr-FR')}` : '');
+  }
+
+  /** Courbe SVG de la valeur du stock, avec infobulle au toucher. */
+  function renderChart(s) {
+    const box = $('d-chart-box');
+    if (!s || s.length < 2) { box.innerHTML = '<div class="empty">Pas encore assez d\'historique.</div>'; return; }
+    const W = box.clientWidth || 340, H = 180, L = 4, R = 4, T = 26, B = 22;
+    const max = Math.max(...s.map(p => p.v), 1);
+    const step = Math.pow(10, Math.floor(Math.log10(max)));
+    const top = Math.ceil(max / step) * step;
+    const x = i => L + (W - L - R) * i / (s.length - 1);
+    const y = v => T + (H - T - B) * (1 - v / top);
+    const pts = s.map((p, i) => `${x(i).toFixed(1)},${y(p.v).toFixed(1)}`);
+    const grid = [0, 0.5, 1].map(f => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(top * f)}" y2="${y(top * f)}"/>` +
+      (f ? `<text class="ax" x="${L}" y="${y(top * f) - 4}">${eur0(top * f)}</text>` : '')).join('');
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Valeur du stock par semaine">${grid}
+      <path class="ar" d="M${x(0)},${y(0)} L${pts.join(' L')} L${x(s.length - 1)},${y(0)} Z"/>
+      <polyline class="ln" points="${pts.join(' ')}"/>
+      <text class="ax" x="${L}" y="${H - 4}">${ddmm(s[0].t)}</text>
+      <text class="ax" x="${W - R}" y="${H - 4}" text-anchor="end">aujourd'hui</text>
+      <line class="cross" id="d-cross" y1="${T}" y2="${y(0)}" hidden/><circle class="dot" id="d-dot" r="5" hidden/></svg>
+      <div class="tip" id="d-tip" hidden></div>`;
+    const svg = box.querySelector('svg');
+    const pick = e => {
+      const r = svg.getBoundingClientRect();
+      const i = Math.max(0, Math.min(s.length - 1, Math.round((e.clientX - r.left - L) / (r.width - L - R) * (s.length - 1))));
+      const cx = x(i), cy = y(s[i].v);
+      $('d-cross').setAttribute('x1', cx); $('d-cross').setAttribute('x2', cx); $('d-cross').removeAttribute('hidden');
+      $('d-dot').setAttribute('cx', cx); $('d-dot').setAttribute('cy', cy); $('d-dot').removeAttribute('hidden');
+      const tip = $('d-tip');
+      tip.textContent = `${i === s.length - 1 ? "Aujourd'hui" : 'Le ' + ddmm(s[i].t)} : ${eur0(s[i].v)}`;
+      tip.hidden = false;
+      tip.style.left = Math.max(60, Math.min(r.width - 60, cx * r.width / W)) + 'px';
+    };
+    svg.addEventListener('pointermove', pick);
+    svg.addEventListener('pointerdown', pick);
+    // Au doigt, l'infobulle reste affichée après le toucher ; à la souris, elle disparaît en sortant
+    svg.addEventListener('pointerleave', e => {
+      if (e.pointerType === 'mouse') ['d-cross', 'd-dot', 'd-tip'].forEach(id => $(id).setAttribute('hidden', ''));
+    });
+  }
+
+  $('tab-dash').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-ref]');
+    if (tr) { const p = BY[norm(tr.dataset.ref)]; if (p) openDetail(p); return; }
+    const k = e.target.closest('[data-go]');
+    if (k) $(k.dataset.go).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  /* ---------- Démarrage ---------- */
+  $('refresh').onclick = () => {
+    if (QUEUE.length) { retryDelay = 5000; pump(); return toast(ONLINE ? 'Envoi en cours… réessayez dans un instant.' : 'Hors ligne : les saisies partiront au retour du réseau.'); }
+    toast('Actualisation…');
+    const dash = $('tab-dash').classList.contains('on') ? loadDash(true) : null;
+    Promise.all([load(), loadChrono(), dash]).then(() => toast(ONLINE ? '✓ Données à jour' : 'Hors ligne : données gardées sur l\'appareil', !ONLINE));
+  };
+
+  // Ouverture : on affiche tout de suite ce qui est gardé sur l'appareil (y compris les saisies pas
+  // encore envoyées), puis on envoie la file et on relit le Google Sheet en arrière-plan.
+  let started = false;
+  async function start() {
+    if (started) return;
+    started = true;
+    const [state, queue, dash] = await Promise.all([
+      idb.get('state').catch(() => null), idb.get('queue').catch(() => null), idb.get('dash').catch(() => null)]);
+    if (Array.isArray(queue)) QUEUE.push(...queue);
+    if (dash) DASH = dash;
+    if (state && state.DATA && state.CD) {
+      setData(state.DATA);
+      $('loading').style.display = 'none';
+      setChrono(Object.assign(state.CD, { now: Date.now() }));
+      showTab(CD.chronos.length ? 'chrono' : 'dash');   // ouverture : Chrono si un chrono tourne, sinon Bilan
+    }
+    renderSync();
+    if (QUEUE.length) {
+      qNeedStock = qNeedChrono = true;   // relecture complète une fois la file envoyée
+      return pump();
+    }
+    try {
+      const b = await run('boot');
+      if (QUEUE.length) return;
+      const first = !state;
+      setData(b.data);
+      $('loading').style.display = 'none';
+      setChrono(b.chrono);
+      lastChronoLoad = lastLoad = Date.now();
+      if (first || !document.querySelector('section.on')) showTab(CD.chronos.length ? 'chrono' : 'dash');
+      else if (CD.chronos.length && !$('tab-chrono').classList.contains('on') && !state.CD.chronos.length) showTab('chrono');
+    } catch (e) {
+      if (!state && e.net) $('loading').textContent = 'Pas de connexion : la première ouverture a besoin du réseau. Réessayez avec ⟳.';
+      else if (!e.net && !e.auth) toast('Erreur de chargement : ' + errMsg(e), true);
+      if (!state && e.net) $('refresh').onclick = () => location.reload();
+    }
+  }
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (KEY) start(); else askKey();
+</script>
+</body>
+</html>
