@@ -2,7 +2,7 @@
    Les fichiers de l'appli sont gardés sur l'appareil et servis tout de suite ;
    une nouvelle version est téléchargée en arrière-plan et sert à l'ouverture suivante.
    Les échanges avec le Google Sheet (script.google.com) ne passent pas par ce cache. */
-const CACHE = 'atelier-v1';
+const CACHE = 'atelier-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

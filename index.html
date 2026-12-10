@@ -884,6 +884,8 @@
     const chips = $('in-emp-chips');
     $('in-prix-hint').textContent = p && p.matiere != null
       ? `Coût actuel : ${eur(p.matiere)}. Laissez vide pour le garder.` : '';
+    // Dernier coût matière connu, en exemple grisé dans la case (la case reste vide : le coût est gardé)
+    $('in-prix').placeholder = p && p.matiere != null ? Number(p.matiere).toFixed(2).replace('.', ',') : 'ex. 12,50';
     if (!ref) { info.className = 'info'; $('in-new').classList.remove('on'); chips.innerHTML = ''; return; }
     if (p) {
       info.className = 'info known';
