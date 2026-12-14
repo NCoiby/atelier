@@ -528,6 +528,8 @@
       <input type="text" id="det-mat" inputmode="decimal" autocomplete="off" placeholder="ex. 12,50">
       <button class="btn" id="det-mat-save" style="margin-top:0;width:auto;padding:12px 18px">OK</button>
     </div>
+    <label class="f">Coût de revient (€ / pièce)</label>
+    <div id="det-cdr"></div>
     <div class="row2">
       <button class="btn" id="det-in">+ Réception</button>
       <button class="btn out" id="det-out">− Sortie</button>
@@ -1010,6 +1012,13 @@
     $('det-locs').innerHTML = (p.locs.map(l => `<tr><td>${esc(l.emp)}</td><td>${l.qty}</td></tr>`).join('') ||
       '<tr><td>Aucun stock</td><td>0</td></tr>') + `<tr><td><b>Total</b></td><td>${p.total}</td></tr>`;
     $('det-mat').value = p.matiere != null ? Number(p.matiere).toFixed(2).replace('.', ',') : '';
+    // Coût de revient (onglet « Coût de revient » du Sheet) : total et détail
+    const R = p.revient;
+    $('det-cdr').innerHTML = R && R.total > 0
+      ? `<div style="font-size:20px;font-weight:700">${eur(R.total)}</div><div class="hint">` +
+        [['main-d\'œuvre', R.mo], ['matière', R.mat], ['composants', R.comp]].filter(x => x[1] > 0)
+          .map(x => `${x[0]} ${eur(x[1])}`).join(' · ').replace(/^./, c => c.toUpperCase()) + '</div>'
+      : '<div class="hint">Pas encore calculé : chronométrez la pièce ou indiquez son coût matière (mise à jour sous 5 min).</div>';
     $('det-seuil').innerHTML = p.seuil != null
       ? `${isAlert(p) ? '<b style="color:var(--err)">⚠ ' : ''}Stock d'alerte : ${p.seuil}${isAlert(p) ? '</b>' : ''} · modifiable dans le Google Sheet (onglet Pièces)`
       : 'Pas de stock d\'alerte · à définir dans le Google Sheet (onglet Pièces, colonne G)';
